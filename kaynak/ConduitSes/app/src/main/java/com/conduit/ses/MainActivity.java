@@ -15,10 +15,13 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -46,6 +49,8 @@ public class MainActivity extends Activity {
     private static final String BASE_URL = "https://conduit.local/";
     private static final int PICK_AUDIO = 42;
     private static final int MAX_SHARE = 40 * 1024 * 1024;
+    private static final int MAX_APP = 3 * 1024 * 1024;
+    private static final String HOST = "conduit.local";
 
     private WebView web;
     private ValueCallback<Uri[]> pending;
@@ -71,11 +76,34 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setAllowFileAccess(true);
+        // Güvenlik: sayfa cihazdaki dosyalara adresle erişemesin (ses seçme penceresi yine çalışır).
+        s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setTextZoom(100);
         web.addJavascriptInterface(new Bridge(), "Android");
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            // Güvenlik: uygulama penceresi başka bir sayfaya gidemez (Android köprüsüne sadece bizim sayfamız erişir).
+            // Dış bağlantılar telefonun tarayıcısında açılır.
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                String sc = u.getScheme();
+                if (("https".equals(sc) || "http".equals(sc)) && !HOST.equals(u.getHost())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+                }
+                return true;
+            }
+            // conduit.local gerçek bir adres değil; ağdaki biri bu adı taklit edemesin diye hiçbir isteği dışarı çıkarma.
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                if (HOST.equals(req.getUrl().getHost()))
+                    return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+                return null;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -144,8 +172,9 @@ public class MainActivity extends Activity {
                 c.setReadTimeout(20000);
                 c.setUseCaches(false);
                 if (c.getResponseCode() != 200) return;
+                if (c.getContentLength() > MAX_APP) return;
                 String html = new String(readAll(c.getInputStream()), StandardCharsets.UTF_8);
-                if (!html.contains(MARKER)) return;
+                if (html.length() > MAX_APP || !html.contains(MARKER)) return;
                 String v = versionOf(html);
                 if (v.isEmpty() || v.equals(loadedVersion)) return;
                 try (FileOutputStream out = new FileOutputStream(newFile())) {
