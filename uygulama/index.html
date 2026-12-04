@@ -179,7 +179,7 @@ body[data-size=xl] .pad b{font-size:34px}
 /* === KURULUM: GitHub deposu "kullaniciadi/depoadi" === */
 const REPO_DEFAULT='Kehmacun/conduit-sesler';
 const BRANCH_DEFAULT='main';
-const VERSION='3.0.2';
+const VERSION='3.0.3';
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -384,7 +384,7 @@ function renderHome(){const loc=lib.folders.map(f=>`<button class="fold" data-f=
  const f=set.shared?remote.plays.map((p,i)=>`<button class="fold" data-f="${esc(p.key)}" style="--c:${COLORS[(i*3)%COLORS.length]}">${liveIn(p.key)?'<i class="live" title="Çalıyor"></i>':''}<b>${esc(p.name)}</b><small>ortak · ${p.buttons.length} buton</small></button>`).join(''):'';
  $('#folders').innerHTML=loc+f+'<button class="fold newf" id="newFolder"><b>+ Yeni klasör</b><small>oyun ya da sahne için</small></button>'}
 function meta(p){const n=p.items.filter(it=>!sopt(p,it).off).length;return n+' ses · '+pct(p.vol)+(p.loop?' · döngü':'')+(p.solo?' · solo':'')+(p.order==='seq'?' · sıralı':'')}
-function render(){const ps=curPads();grid.innerHTML=ps.map((p,i)=>`<div class="pad" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><button class="hit" data-act="play">${i<KEYS.length?`<span class="key">${KEYS[i].toUpperCase()}</span>`:''}<span class="tm"></span><i class="bar"></i><b>${esc(p.name)}</b><small>${esc(meta(p))}</small></button><button class="stop" data-act="stop" aria-label="${esc(p.name)} durdur">■</button></div>`).join('')+`${folderOf(view)?'<button class="add ok" id="addPad">+ Ses ekle</button><button class="add ok fset" id="folderSet">Klasörü düzenle / sil</button>':''}`;mark()}
+function render(){const ps=curPads();grid.innerHTML=ps.map((p,i)=>`<div class="pad" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><button class="hit" data-act="play">${i<KEYS.length?`<span class="key">${KEYS[i].toUpperCase()}</span>`:''}<span class="tm"></span><i class="bar"></i><b>${esc(p.name)}</b><small>${esc(meta(p))}</small></button><button class="stop" data-act="stop" aria-label="${esc(p.name)} durdur">■</button></div>`).join('')+`${folderOf(view)?'<button class="add ok" id="addPad">+ Ses ekle</button>':''}`;mark()}
 const nowEl=$('#now');
 function mark(){for(const el of grid.querySelectorAll('.pad'))el.classList.toggle('play',voices.has(el.dataset.id));
  const all=[...voices.values()].flat();nowEl.hidden=!all.length;
