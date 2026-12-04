@@ -58,6 +58,8 @@ public class MainActivity extends Activity {
     private volatile boolean ready = false;
     private boolean usingCached = false;
     private String loadedVersion = "";
+    private volatile String pendingVersion = "";
+    private long lastCheck = 0;
     private final List<Uri> shared = new ArrayList<>();
 
     private File cachedFile() { return new File(getFilesDir(), "app.html"); }
@@ -147,6 +149,7 @@ public class MainActivity extends Activity {
         usingCached = html != null;
         if (html == null) html = readAsset("index.html");
         loadedVersion = versionOf(html);
+        pendingVersion = "";
         web.loadDataWithBaseURL(BASE_URL, html, "text/html", "utf-8", null);
         // Bozuk bir güncelleme 10 saniyede açılmazsa yerleşik sürüme dön.
         final boolean cached = usingCached;
@@ -165,6 +168,7 @@ public class MainActivity extends Activity {
     }
 
     private void checkUpdate() {
+        lastCheck = System.currentTimeMillis();
         new Thread(() -> {
             try {
                 HttpURLConnection c = (HttpURLConnection) new URL(APP_URL + "?t=" + System.currentTimeMillis()).openConnection();
@@ -180,6 +184,7 @@ public class MainActivity extends Activity {
                 try (FileOutputStream out = new FileOutputStream(newFile())) {
                     out.write(html.getBytes(StandardCharsets.UTF_8));
                 }
+                pendingVersion = v;
                 final String js = "window.__update&&window.__update(" + quote(v) + ")";
                 ui.post(() -> web.evaluateJavascript(js, null));
             } catch (Exception ignored) {
@@ -228,6 +233,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return loadedVersion; }
         @JavascriptInterface public boolean cached() { return usingCached; }
         @JavascriptInterface public void checkUpdate() { MainActivity.this.checkUpdate(); }
+        @JavascriptInterface public String pendingUpdate() { return pendingVersion; }
         @JavascriptInterface public void applyUpdate() {
             ui.post(() -> {
                 File nf = newFile();
@@ -307,6 +313,13 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("(window.__back&&window.__back())?'1':'0'", value -> {
             if (value == null || !value.contains("1")) MainActivity.super.onBackPressed();
         });
+    }
+
+    // Uygulama arka plandan dönünce de güncellemeye bak (en fazla dakikada bir).
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (System.currentTimeMillis() - lastCheck > 60000) checkUpdate();
     }
 
     @Override

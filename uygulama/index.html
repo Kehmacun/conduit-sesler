@@ -179,7 +179,7 @@ body[data-size=xl] .pad b{font-size:34px}
 /* === KURULUM: GitHub deposu "kullaniciadi/depoadi" === */
 const REPO_DEFAULT='Kehmacun/conduit-sesler';
 const BRANCH_DEFAULT='main';
-const VERSION='3.0.3';
+const VERSION='3.0.4';
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -643,6 +643,11 @@ setInterval(()=>{if(set.auto&&document.visibilityState==='visible'&&Date.now()>p
 
 applySet();renderAll();if(set.shared){status(okText());sync(true)}
 if(window.Android){try{Android.ready()}catch(e){}setTimeout(()=>window.__shared(),300)}
+// Güncellemeyi sayfa hazır olduktan sonra da sor (açılıştaki kontrolün cevabı sayfa yüklenmeden gelip kaybolabiliyor)
+// ve uygulama arka plandan her dönüşünde tekrar bak.
+let updAsk=0;function askUpdate(){if(!window.Android||!Android.checkUpdate||Date.now()-updAsk<30000)return;updAsk=Date.now();try{if(Android.pendingUpdate){const pv2=Android.pendingUpdate();if(pv2){window.__update(pv2);return}}Android.checkUpdate()}catch(e){}}
+setTimeout(askUpdate,1500);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')askUpdate()});
 }
 </script>
 </body>
