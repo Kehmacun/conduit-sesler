@@ -45,6 +45,7 @@ input[type=range]{flex:1;accent-color:var(--ink);height:40px;width:100%}
     <button class="btn" id="back" hidden aria-label="Oyunlara dön">← Oyunlar</button>
     <h1 id="title">YYUTT Conduit</h1>
     <div class="sp"></div>
+    <button class="btn" id="setBtn">Ayarlar</button>
     <button class="btn" id="syncBtn">Güncelle</button>
     <button class="btn" id="editBtn" hidden>Düzenle</button>
   </div>
@@ -98,7 +99,11 @@ body[data-size=xl] .pad b{font-size:34px}
 @media(max-width:600px){.pad .key{display:none}body[data-size=l] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-size=xl] .grid{grid-template-columns:minmax(0,1fr)}body[data-size=xl] .pad .hit{min-height:150px}}
 .empty{grid-column:1/-1;border:2px dashed var(--line);border-radius:16px;padding:18px;color:var(--mute);font-size:15px}
 .set{margin-top:28px;border-top:1px solid var(--line);padding-top:10px}
-.set summary{font:600 22px/1.1 var(--cond);min-height:48px;display:flex;align-items:center;cursor:pointer}
+.set summary{font:600 20px/1.1 var(--cond);min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.set summary::-webkit-details-marker{display:none}
+.set summary::after{content:'Aç ▾';font:600 15px Roboto,sans-serif;color:var(--mute)}
+.set[open] summary::after{content:'Kapat ▴'}
+.set summary:active{transform:scale(.99)}
 .sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:4px 20px;padding-top:8px}
 .sets h3{grid-column:1/-1;margin:14px 0 4px;font:600 17px/1.2 var(--cond);color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:20}
@@ -179,7 +184,7 @@ body[data-size=xl] .pad b{font-size:34px}
 /* === KURULUM: GitHub deposu "kullaniciadi/depoadi" === */
 const REPO_DEFAULT='Kehmacun/conduit-sesler';
 const BRANCH_DEFAULT='main';
-const VERSION='3.0.4';
+const VERSION='3.0.5';
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -377,7 +382,7 @@ function padsOf(v){const f=folderOf(v);if(f)return f.pads;if(!set.shared)return[
 const curPads=()=>padsOf(view);
 function go(v){view=v;LS.set('conduit-view',v);if(editing)toggleEdit();renderAll();window.scrollTo(0,0);if(ctx)setTimeout(prewarm,100);else evict()}
 function renderAll(){const lf=folderOf(view);if(view!=='home'&&!lf&&!(set.shared&&curPlay()))view='home';const home=view==='home';
- $('#home').hidden=!home;$('#folder').hidden=home;$('#back').hidden=home;$('#editBtn').hidden=home;$('#syncBtn').hidden=!(home&&set.shared);
+ $('#home').hidden=!home;$('#folder').hidden=home;$('#back').hidden=home;$('#editBtn').hidden=home;$('#syncBtn').hidden=!(home&&set.shared);$('#setBtn').hidden=!home;
  $('#title').textContent=home?'YYUTT Conduit':lf?lf.name:curPlay().name;if(!set.shared)status('');home?renderHome():render()}
 function liveIn(key){return padsOf(key).some(p=>voices.has(p.id))}
 function renderHome(){const loc=lib.folders.map(f=>`<button class="fold" data-f="f:${esc(f.id)}" style="--c:${esc(f.color)}">${liveIn('f:'+f.id)?'<i class="live" title="Çalıyor"></i>':''}<b>${esc(f.name)}</b><small>${f.pads.length} buton</small></button>`).join('');
@@ -414,6 +419,7 @@ grid.addEventListener('click',e=>{if(lpFired){lpFired=false;return}
  if(editing)openEd(id);else play(p)});
 $('#back').onclick=()=>go('home');
 $('#syncBtn').onclick=()=>sync(true);
+$('#setBtn').onclick=()=>{const d=$('#setBox');d.open=true;storInfo();window.scrollTo({top:d.getBoundingClientRect().top+window.scrollY-$('.top').offsetHeight-8,behavior:'smooth'})};
 $('#stopAll').onclick=()=>{if(ctx)stopAll(.05)};
 $('#fadeAll').onclick=()=>{if(ctx)stopAll(+set.fade)};
 $('#master').oninput=e=>{masterVol=+e.target.value;$('#masterPct').textContent=pct(masterVol);if(master)master.gain.setTargetAtTime(masterVol,ctx.currentTime,.03);LS.set('conduit-master',masterVol)};
