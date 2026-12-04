@@ -86,7 +86,7 @@ main{max-width:1240px;margin:0 auto;padding:12px max(4vw,14px) 120px}
 .editing .pad .hit::after{content:"Ayarlar";position:absolute;top:10px;right:12px;font-size:12px;font-weight:600;background:rgba(0,0,0,.3);padding:2px 8px;border-radius:8px}
 .add{min-height:128px;border-radius:16px;border:2px dashed var(--line);background:none;color:var(--mute);font-weight:600;display:none}
 .add.ok{display:flex;align-items:center;justify-content:center;font-size:18px}
-.add.fset{display:none!important}.editing .add.fset{display:flex!important}
+
 .fold.newf{background:none;border:2px dashed var(--line);color:var(--mute);box-shadow:none}.fold.newf::before{display:none}
 .upd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--ok);color:#fff;border-radius:14px;padding:12px 14px;margin:0 0 12px}.upd b{flex:1 1 180px}.upd .btn{background:#fff;color:#123;border:0}
 body[data-size=l] .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
@@ -179,7 +179,7 @@ body[data-size=xl] .pad b{font-size:34px}
 /* === KURULUM: GitHub deposu "kullaniciadi/depoadi" === */
 const REPO_DEFAULT='Kehmacun/conduit-sesler';
 const BRANCH_DEFAULT='main';
-const VERSION='3.0.1';
+const VERSION='3.0.2';
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -384,7 +384,7 @@ function renderHome(){const loc=lib.folders.map(f=>`<button class="fold" data-f=
  const f=set.shared?remote.plays.map((p,i)=>`<button class="fold" data-f="${esc(p.key)}" style="--c:${COLORS[(i*3)%COLORS.length]}">${liveIn(p.key)?'<i class="live" title="Çalıyor"></i>':''}<b>${esc(p.name)}</b><small>ortak · ${p.buttons.length} buton</small></button>`).join(''):'';
  $('#folders').innerHTML=loc+f+'<button class="fold newf" id="newFolder"><b>+ Yeni klasör</b><small>oyun ya da sahne için</small></button>'}
 function meta(p){const n=p.items.filter(it=>!sopt(p,it).off).length;return n+' ses · '+pct(p.vol)+(p.loop?' · döngü':'')+(p.solo?' · solo':'')+(p.order==='seq'?' · sıralı':'')}
-function render(){const ps=curPads();grid.innerHTML=ps.map((p,i)=>`<div class="pad" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><button class="hit" data-act="play">${i<KEYS.length?`<span class="key">${KEYS[i].toUpperCase()}</span>`:''}<span class="tm"></span><i class="bar"></i><b>${esc(p.name)}</b><small>${esc(meta(p))}</small></button><button class="stop" data-act="stop" aria-label="${esc(p.name)} durdur">■</button></div>`).join('')+`${folderOf(view)?'<button class="add ok" id="addPad">+ Ses ekle</button><button class="add ok fset" id="folderSet">Klasör ayarları</button>':''}`;mark()}
+function render(){const ps=curPads();grid.innerHTML=ps.map((p,i)=>`<div class="pad" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><button class="hit" data-act="play">${i<KEYS.length?`<span class="key">${KEYS[i].toUpperCase()}</span>`:''}<span class="tm"></span><i class="bar"></i><b>${esc(p.name)}</b><small>${esc(meta(p))}</small></button><button class="stop" data-act="stop" aria-label="${esc(p.name)} durdur">■</button></div>`).join('')+`${folderOf(view)?'<button class="add ok" id="addPad">+ Ses ekle</button><button class="add ok fset" id="folderSet">Klasörü düzenle / sil</button>':''}`;mark()}
 const nowEl=$('#now');
 function mark(){for(const el of grid.querySelectorAll('.pad'))el.classList.toggle('play',voices.has(el.dataset.id));
  const all=[...voices.values()].flat();nowEl.hidden=!all.length;
@@ -459,7 +459,7 @@ $('#setBox').addEventListener('toggle',()=>{if($('#setBox').open)storInfo()});
 $('#gset').addEventListener('input',e=>{if(e.target.id==='gFade'){set.fade=+e.target.value;$('#fadeV').textContent=sec(set.fade);LS.set('conduit-set',set)}});
 
 /* ---------- Buton ve ses ayarları paneli ---------- */
-const ov=$('#ov'),sheet=$('#sheet');let cur=null,si=null,dl2=0,pv=null,pvRaf=0,seeking=false,sres=null;
+const ov=$('#ov'),sheet=$('#sheet');let rmArm=-1,rmT=0,sdel=0,cur=null,si=null,dl2=0,pv=null,pvRaf=0,seeking=false,sres=null;
 function itemName(p,it){if(it.kind!=='syn')return it.name||'Dosya';const same=p.items.filter(x=>x.kind==='syn'&&x.s===it.s);return(S[it.s]?S[it.s].n:it.s)+' '+(same.indexOf(it)+1)}
 function openEd(id){cur=curPads().find(p=>p.id===id);if(!cur)return;si=null;dl2=0;drawEd();ov.classList.add('open');sheet.scrollTop=0}
 function commit(){if(!cur)return;if(cur.remote){const{color,mode,loop,vol,fin,fout,order,solo,endFade}=cur;rset[cur.id]={color,mode,loop,vol,fin,fout,order,solo,endFade};if(cur.name&&cur.name!==cur.ghName)rset[cur.id].name=cur.name;LS.set('conduit-rset',rset)}else save()}
@@ -481,7 +481,7 @@ function drawEd(){if(si!=null)return drawSnd();const p=cur,R=p.remote,s=(k,o)=>s
  ${slider('edFout','Yumuşak çıkış (durdurunca fade out)',0,10,.1,+p.fout||0,sec)}
  <div class="f"><span>Ses kendi bitince de fade out</span>${s('endFade',[['false','Hayır'],['true','Evet']])}</div>
  <h3>Sesler (${p.items.length})</h3>
- <ul class="pool">${p.items.length?p.items.map((it,i)=>{const o=sopt(p,it),part=o.start||o.end,cu=o.vol!=null||o.fin!=null||o.fout!=null||(o.rate&&o.rate!==1);return`<li class="${o.off?'offi':''}"><span>${esc(itemName(p,it))}</span><em>${pct(o.vol==null?1:o.vol)}${part?' · '+fmtT(o.start||0)+'–'+(o.end?fmtT(o.end):'son'):''}${cu?' · özel':''}</em><button data-pre="${i}" aria-label="Dinle">▶</button><button data-snd="${i}" aria-label="Bu sesin ayarları">Ayar</button></li>`}).join(''):'<li class="none">Henüz ses yok.</li>'}</ul>
+ <ul class="pool">${p.items.length?p.items.map((it,i)=>{const o=sopt(p,it),part=o.start||o.end,cu=o.vol!=null||o.fin!=null||o.fout!=null||(o.rate&&o.rate!==1);return`<li class="${o.off?'offi':''}"><span>${esc(itemName(p,it))}</span><em>${pct(o.vol==null?1:o.vol)}${part?' · '+fmtT(o.start||0)+'–'+(o.end?fmtT(o.end):'son'):''}${cu?' · özel':''}</em><button data-pre="${i}" aria-label="Dinle">▶</button><button data-snd="${i}" aria-label="Bu sesin ayarları">Ayar</button>${R?'':`<button data-rm="${i}" class="${rmArm===i?'del':''}" aria-label="Bu sesi sil">${rmArm===i?'Sil?':'✕'}</button>`}</li>`}).join(''):'<li class="none">Henüz ses yok.</li>'}</ul>
  <p class="note">Bir sesin sadece belli bir kısmını çalmak, seviyesini ya da fade'ini ayrı ayarlamak için yanındaki "Ayar"a bas.</p>
  ${R?'<p class="note">Bu butonun sesleri GitHub\'daki klasörden gelir; eklemek ya da silmek için oradaki klasörü değiştir.</p>':`<div class="adds"><label class="btn" style="display:inline-flex;align-items:center">Ses dosyası ekle<input type="file" id="edFile" accept="audio/*" multiple hidden></label>
  <select id="edSyn" aria-label="Hazır ses">${Object.entries(S).map(([k,d])=>`<option value="${k}">${esc(d.n)}</option>`).join('')}</select><button class="btn" id="edAddSyn">Hazır ses ekle</button></div>`}
@@ -508,7 +508,7 @@ async function drawSnd(){const p=cur,it=p.items[si],idx=si;if(!it){si=null;retur
  ${slider('sFin','Fade in (en solda: butonla aynı)',-.1,10,.1,o.fin==null?-.1:o.fin,v=>inh(v,+p.fin||0))}
  ${slider('sFout','Fade out (en solda: butonla aynı)',-.1,10,.1,o.fout==null?-.1:o.fout,v=>inh(v,+p.fout||0))}
  ${slider('sRate','Hız (sesi de inceltir/kalınlaştırır)',.5,2,.05,o.rate||1,pct)}
- <div class="foot"><button class="btn" id="sBack">← Butona dön</button><button class="btn" id="sReset">Bu sesin ayarlarını sıfırla</button></div>`;
+ <div class="foot"><button class="btn" id="sBack">← Butona dön</button><button class="btn" id="sReset">Bu sesin ayarlarını sıfırla</button>${p.remote?'':`<button class="btn del" id="sDel">${sdel?'Silmek için tekrar bas':'Bu sesi sil'}</button>`}</div>`;
  sheet.dataset.dur=dur;if(dur)showSel()}
 function sel(){const p=cur,it=p.items[si],o=sopt(p,it),D=+sheet.dataset.dur||0;let a=Math.min(o.start||0,D),b=o.end&&o.end<=D&&o.end>a?o.end:D;return[a,b,D]}
 function showSel(){const[a,b,D]=sel();const ia=$('#t_start'),ib=$('#t_end');if(ia&&document.activeElement!==ia)ia.value=fmtT(a);if(ib&&document.activeElement!==ib)ib.value=fmtT(b);
@@ -524,6 +524,7 @@ function drawWave(){const cv=$('#wave');if(!cv||!sres||!sres.buf)return;const W=
 function nowPos(){return pv&&!pv.done?pv.st+pv.pos():+$('#pvSeek').value}
 function pvLoop(){cancelAnimationFrame(pvRaf);const f=()=>{if(!pv||pv.done||si==null){drawWave();return}const x=pv.st+pv.pos();if(!seeking){const s=$('#pvSeek');if(s)s.value=x}const l=$('#pvPos');if(l)l.textContent=fmtT(x);drawWave();pvRaf=requestAnimationFrame(f)};pvRaf=requestAnimationFrame(f)}
 function setS(k,v){const p=cur,key=skey(p,p.items[si]),o=Object.assign({},sset[key]);if(v==null)delete o[k];else o[k]=v;if(Object.keys(o).length)sset[key]=o;else delete sset[key];LS.set('conduit-sset',sset)}
+function removeItem(p,i){const it=p.items[i];if(!it)return;stopPad(p.id,.05);delete sset[skey(p,it)];LS.set('conduit-sset',sset);p.items.splice(i,1);dropFile(it);cache.delete(ikey(it));last.delete(p.id);save();toast('Ses silindi'+(p.items.length?'':' · buton artık boş'))}
 const dropFile=it=>{if(it&&it.kind==='file'&&!allLocal().some(q=>q.items.some(x=>x.key===it.key)))idbDo('readwrite',s=>s.delete(it.key)).catch(()=>{})};
 async function preview(p,it,opt){stopPv();if(!ensure())return;try{const res=await getSrc(it),v=startVoice(Object.assign({},p,{loop:false,endFade:false}),it,res,eff(p,it),'Önizleme',opt);pv=v;v.onEnd=()=>{if(pv===v)pv=null};pvLoop()}catch(x){toast('Ses açılamadı')}}
 ov.addEventListener('click',async e=>{if(e.target===ov)return closeEd();if(!cur)return;const t=e.target.closest('button');
@@ -532,7 +533,7 @@ ov.addEventListener('click',async e=>{if(e.target===ov)return closeEd();if(!cur)
  if(t.dataset.set){const v=t.dataset.v;p[t.dataset.set]=v==='true'?true:v==='false'?false:v;commit();drawEd();return}
  if(t.dataset.col){p.color=t.dataset.col;commit();drawEd();return}
  if(t.dataset.pre){preview(p,p.items[+t.dataset.pre]);return}
- if(t.dataset.snd){si=+t.dataset.snd;drawEd();sheet.scrollTop=0;return}
+ if(t.dataset.snd){sdel=0;rmArm=-1;si=+t.dataset.snd;drawEd();sheet.scrollTop=0;return}
  if(t.dataset.so){setS('off',t.dataset.so==='1'||null);const y=sheet.scrollTop;await drawSnd();sheet.scrollTop=y;return}
  if(t.dataset.nudge){const[k,d]=t.dataset.nudge.split(':');let[a,b]=sel();if(k==='start')a+=+d;else b+=+d;setSel(a,b);return}
  if(t.dataset.now){const x=nowPos();let[a,b]=sel();if(t.dataset.now==='start'){a=x;if(b<=a+.1)b=+sheet.dataset.dur}else b=x;setSel(a,b);toast((t.dataset.now==='start'?'Başlangıç ':'Bitiş ')+fmtT(x));return}
@@ -541,6 +542,8 @@ ov.addEventListener('click',async e=>{if(e.target===ov)return closeEd();if(!cur)
  if(t.id==='pvHere'){preview(p,p.items[si],{from:+$('#pvSeek').value,whole:true});return}
  if(t.id==='sStop'){stopPv();return}
  if(t.id==='sBack'){stopPv();si=null;drawEd();return}
+ if(t.dataset.rm!=null&&t.dataset.rm!==''){const i=+t.dataset.rm;clearTimeout(rmT);if(rmArm!==i){rmArm=i;drawEd();rmT=setTimeout(()=>{rmArm=-1;if(cur&&si==null)drawEd()},3000);return}rmArm=-1;removeItem(p,i);drawEd();return}
+ if(t.id==='sDel'){if(!sdel){sdel=1;const y=sheet.scrollTop;await drawSnd();sheet.scrollTop=y;return}sdel=0;stopPv();removeItem(p,si);si=null;drawEd();return}
  if(t.id==='sReset'){delete sset[skey(p,p.items[si])];LS.set('conduit-sset',sset);drawSnd();return}
  if(t.id==='edReset'){if(p.remote){delete rset[p.id];LS.set('conduit-rset',rset);cur=curPads().find(x=>x.id===p.id)}else{Object.assign(p,{mode:'restart',loop:false,vol:.9,fin:0,fout:.3,order:'random',solo:false,endFade:false});save()}drawEd();return}
  if(t.id==='edAddSyn'){p.items.push({kind:'syn',s:$('#edSyn').value,seed:Math.floor(Math.random()*1e9)});save();drawEd();return}
