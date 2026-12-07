@@ -84,6 +84,8 @@ main{max-width:1240px;margin:0 auto;padding:12px max(4vw,14px) 120px}
 .pad.play{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--c),0 0 26px var(--c)}
 .pad .stop{position:absolute;top:8px;right:8px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:16px;display:none}
 .pad.play .stop{display:block}
+.pad.amb .hit::after{content:'AMBİYANS';position:absolute;top:10px;right:12px;font:700 10px/1 Roboto,sans-serif;letter-spacing:.08em;padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.28)}
+.pad.amb.play .hit::after{display:none}
 .editing .pad .hit::after{content:"Ayarlar";position:absolute;top:10px;right:12px;font-size:12px;font-weight:600;background:rgba(0,0,0,.3);padding:2px 8px;border-radius:8px}
 .add{min-height:128px;border-radius:16px;border:2px dashed var(--line);background:none;color:var(--mute);font-weight:600;display:none}
 .add.ok{display:flex;align-items:center;justify-content:center;font-size:18px}
@@ -133,6 +135,8 @@ body[data-size=xl] .pad b{font-size:34px}
 .vo .nm{flex:1;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vo .t{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute);white-space:nowrap}
 .vo button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);flex:none}
+.vo input[type=range]{flex:0 1 38%;min-width:90px}
+.vo.amb .nm::before{content:'∞ ';color:var(--c);font-weight:700}
 </style>
 <div class="now" id="now" hidden></div>
 
@@ -184,7 +188,7 @@ body[data-size=xl] .pad b{font-size:34px}
 /* === KURULUM: GitHub deposu "kullaniciadi/depoadi" === */
 const REPO_DEFAULT='Kehmacun/conduit-sesler';
 const BRANCH_DEFAULT='main';
-const VERSION='3.0.5';
+const VERSION='3.0.6';
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -246,7 +250,7 @@ const DEF=()=>[
  ['Çan','bell',4,2,'layer',false],['Kapı gıcırtısı','creak',4,9,'restart',false],['Kapı vuruşu','knock',4,9,'restart',false],['Ayak sesleri','steps',3,8,'restart',false],
  ['Yağmur','rain',1,5,'toggle',true],['Radyo paraziti','static',3,4,'restart',false],['Elektrik uğultusu','hum',1,6,'toggle',true],['Saat tik-tak','clock',1,7,'toggle',true],['Siren','siren',2,1,'toggle',true]
 ].map(([name,s,k,c,mode,loop],i)=>norm({id:'p'+i+Date.now().toString(36),name,color:COLORS[c],mode,loop,vol:.9,fin:loop?1:0,fout:loop?1:.3,items:syn(s,k)}));
-const norm=p=>Object.assign({mode:'restart',loop:false,vol:.9,fin:0,fout:.3,order:'random',solo:false,endFade:false},p);
+const norm=p=>Object.assign({mode:'restart',loop:false,vol:.9,fin:0,fout:.3,order:'random',solo:false,endFade:false,bg:false,duck:0,bgNext:false},p);
 // Yerel kütüphane: klasörler > butonlar > sesler. Hepsi bu telefonda durur.
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let lib=LS.get('conduit-lib-v1',null);
@@ -304,17 +308,21 @@ async function prewarm(){if(!ctx)return;evict();for(const p of curPads())for(con
 function pick(p){const ok=p.items.map((it,i)=>i).filter(i=>!sopt(p,p.items[i]).off);if(!ok.length)return-1;const l=last.get(p.id);
  if(p.order==='seq'){const j=ok.findIndex(i=>i>(l==null?-1:l));return ok[j<0?0:j]}
  if(ok.length===1)return ok[0];let i;do i=ok[Math.floor(Math.random()*ok.length)];while(i===l);return i}
-function fadeVoice(v,t){const now=ctx.currentTime;try{v.g.gain.cancelScheduledValues(now);v.g.gain.setValueAtTime(v.g.gain.value,now);v.g.gain.linearRampToValueAtTime(0,now+t)}catch(e){}v.kill(now+t+.05)}
+function fadeVoice(v,t){clearTimeout(v.chainT);v.stopped=true;const now=ctx.currentTime;try{v.g.gain.cancelScheduledValues(now);v.g.gain.setValueAtTime(v.g.gain.value,now);v.g.gain.linearRampToValueAtTime(0,now+t)}catch(e){}v.kill(now+t+.05)}
 function stopPad(id,t){(voices.get(id)||[]).forEach(v=>fadeVoice(v,Math.max(.04,t==null?v.fout:t)));voices.delete(id);mark()}
-function stopAll(t){stopPv();for(const id of[...voices.keys()])stopPad(id,t)}
+const isBg=id=>(voices.get(id)||[]).some(v=>v.bg);
+function stopAll(t,keepBg){stopPv();for(const id of[...voices.keys()])if(!keepBg||!isBg(id))stopPad(id,t)}
+// "Hepsini durdur": önce efektler susar, ambiyans sürer; sadece ambiyans kaldıysa o da durur.
+function stopBtn(t){if(!ctx)return;const ids=[...voices.keys()],fx=ids.some(id=>!isBg(id)),bg=ids.some(isBg);
+ if(fx&&bg){stopAll(t,true);toast('Ambiyans çalmaya devam ediyor · tekrar basınca o da durur')}else stopAll(t)}
 // opt.from: bu saniyeden başla, opt.whole: bölüm sınırını yok say (bölüm seçerken dinlemek için)
 function startVoice(p,it,res,o,label,opt={}){
  const D=res.duration||0;let st=opt.from!=null?opt.from:o.start;st=Math.max(0,Math.min(st,D>0?D-.05:st));
  let en=opt.whole?D:(o.end>st+.05?(D?Math.min(o.end,D):o.end):D);if(!(en>st))en=st+Math.max(.05,D-st);
- const len=Math.max(.05,en-st),loop=!!p.loop&&!opt.whole,g=ctx.createGain(),now=ctx.currentTime;
+ const len=Math.max(.05,en-st),loop=(!!p.loop||(!!p.bg&&!opt.chain))&&!opt.whole,g=ctx.createGain(),now=ctx.currentTime;
  if(o.fin>0){g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(o.vol,now+o.fin)}else g.gain.setValueAtTime(o.vol,now);
- const v={g,start:now,st,len,rate:o.rate,loop,fout:o.fout,pid:p.id,color:p.color,label,key:ikey(it),done:false,onEnd:null};
- const finish=()=>{if(v.done)return;v.done=true;try{g.disconnect()}catch(e){}if(v.onEnd)v.onEnd()};
+ const v={g,start:now,st,len,rate:o.rate,loop,fout:o.fout,pid:p.id,color:p.color,label,key:ikey(it),done:false,onEnd:null,bg:!!p.bg&&!opt.whole,p,svol:p.vol>0?o.vol/p.vol:1};
+ const finish=()=>{if(v.done)return;v.done=true;clearTimeout(v.chainT);try{g.disconnect();if(v.dk)v.dk.disconnect()}catch(e){}if(v.onEnd)v.onEnd()};
  if(res.buf){const src=ctx.createBufferSource();src.buffer=res.buf;src.playbackRate.value=o.rate;src.connect(g);
   if(loop){src.loop=true;src.loopStart=st;src.loopEnd=st+len;src.start(now,st)}else{src.start(now,st);src.stop(now+len/o.rate)}
   src.onended=finish;v.kill=w=>{try{src.stop(w)}catch(e){}};v.pos=()=>{const x=(ctx.currentTime-now)*o.rate;return loop?x%len:Math.min(len,x)}}
@@ -324,18 +332,39 @@ function startVoice(p,it,res,o,label,opt={}){
   el.addEventListener('error',end);
   el.addEventListener('loadedmetadata',()=>{try{el.currentTime=st}catch(e){}el.playbackRate=o.rate;el.play().catch(end)},{once:true});el.src=res.url;
   v.kill=w=>{clearTimeout(stopT);stopT=setTimeout(end,Math.max(0,(w-ctx.currentTime)*1000))};v.pos=()=>Math.max(0,Math.min(len,el.currentTime-st))}
- if(!loop&&p.endFade&&o.fout>0){const endT=now+len/o.rate,a=Math.max(now+o.fin,endT-o.fout);g.gain.setValueAtTime(o.vol,a);g.gain.linearRampToValueAtTime(0,endT)}
- g.connect(master);return v}
+ if(!loop&&(p.endFade||opt.chain)&&o.fout>0){const endT=now+len/o.rate,a=Math.max(now+o.fin,endT-o.fout);g.gain.setValueAtTime(o.vol,a);g.gain.linearRampToValueAtTime(0,endT)}
+ if(v.bg){v.dk=ctx.createGain();v.dk.gain.value=duckLevel(p);g.connect(v.dk);v.dk.connect(master)}else g.connect(master);return v}
 async function play(p){
  if(!ensure())return;if(set.vib&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
  const vs=voices.get(p.id)||[];
- if(vs.length){if(p.mode==='toggle'){stopPad(p.id);return}if(p.mode==='restart')stopPad(p.id,.06)}
+ if(vs.length){if(p.mode==='toggle'||p.bg){stopPad(p.id);return}if(p.mode==='restart')stopPad(p.id,.06)}
+ if(p.bg)return bgStart(p);
  const i=pick(p);if(i<0){toast('Bu butonda çalınacak ses yok');return}last.set(p.id,i);
  const it=p.items[i];let res;try{res=await getSrc(it)}catch(e){toast('Ses açılamadı: '+(it.name||'')+' ('+(e.message||'hata')+')');return}
- if(p.solo)for(const id of[...voices.keys()])if(id!==p.id)stopPad(id);
+ if(p.solo)for(const id of[...voices.keys()])if(id!==p.id&&!isBg(id))stopPad(id);
  let v;try{v=startVoice(p,it,res,eff(p,it),p.name+(p.items.length>1?' · '+itemName(p,it):''))}catch(e){toast('Çalınamadı: '+(e.message||''));return}
  const arr=voices.get(p.id)||[];arr.push(v);voices.set(p.id,arr);
  v.onEnd=()=>{const a=voices.get(p.id);if(a){const j=a.indexOf(v);if(j>=0)a.splice(j,1);if(!a.length)voices.delete(p.id)}mark()};
+ mark();tick()}
+/* ---------- Arka plan (ambiyans) ---------- */
+window.__voices=()=>[...voices.values()].flat().map(v=>({bg:v.bg,loop:v.loop,label:v.label,dk:v.dk?+v.dk.gain.value.toFixed(2):null}));// test için (salt okunur)
+// Ambiyans: hep döngüde, basınca aç/kapa, solo ve "Hepsini durdur"un ilk basışı onu susturmaz,
+// klasör değişse de çalmaya devam eder. İstenirse efekt çalarken kısılır (duck).
+const XF=2.5;
+const duckLevel=p=>{const fx=[...voices.values()].flat().some(v=>!v.bg);return fx?1-(+p.duck||0):1};
+function applyDuck(){if(!ctx)return;const now=ctx.currentTime;for(const v of[...voices.values()].flat())if(v.dk){try{v.dk.gain.setTargetAtTime(duckLevel(v.p),now,.25)}catch(e){}}}
+async function bgStart(p,prev){
+ const chain=!!p.bgNext&&p.items.filter(it=>!sopt(p,it).off).length>1;
+ const i=pick(p);if(i<0){toast('Bu butonda çalınacak ses yok');return}last.set(p.id,i);
+ const it=p.items[i];let res;try{res=await getSrc(it)}catch(e){toast('Ses açılamadı: '+(it.name||''));return}
+ if(prev&&(prev.stopped||!voices.has(p.id)))return;
+ const o=eff(p,it),D=res.duration||0,dur=Math.max(.05,((o.end>o.start&&(!D||o.end<=D)?o.end:D)-o.start)/o.rate),xf=Math.min(XF,dur/3);
+ if(chain){o.fout=xf;if(prev)o.fin=prev.xf}
+ let v;try{v=startVoice(p,it,res,o,p.name+(p.items.length>1?' · '+itemName(p,it):''),{chain})}catch(e){toast('Çalınamadı: '+(e.message||''));return}
+ const arr=voices.get(p.id)||[];arr.push(v);voices.set(p.id,arr);
+ v.onEnd=()=>{const a=voices.get(p.id);if(a){const j=a.indexOf(v);if(j>=0)a.splice(j,1);if(!a.length)voices.delete(p.id)}mark()};
+ // Havuzda birden çok ses varsa: biri bitmeden XF sn önce sıradakine yumuşak geçiş.
+ if(chain){v.xf=xf;v.chainT=setTimeout(()=>{if(!v.stopped&&voices.has(p.id))bgStart(p,v)},Math.max(200,(v.len/v.rate-xf)*1000))}
  mark();tick()}
 
 /* ---------- GitHub senkronu ---------- */
@@ -376,7 +405,7 @@ async function fetchAll(){const all=new Map();for(const p of remote.plays)for(co
 
 /* ---------- Görünümler ---------- */
 const grid=$('#grid');let editing=false;
-function rpad(b,i){const o=rset[b.id]||{},lp=/döngü|dongu|loop/i.test(b.raw);return Object.assign({id:b.id,remote:true,name:b.name,items:b.items,color:COLORS[i%COLORS.length],mode:lp?'toggle':'restart',loop:lp,vol:.9,fin:lp?1:0,fout:lp?1:.3,order:'random',solo:false,endFade:false},o,{id:b.id,remote:true,name:o.name||b.name,ghName:b.name,items:b.items})}
+function rpad(b,i){const o=rset[b.id]||{},lp=/döngü|dongu|loop/i.test(b.raw);return Object.assign({id:b.id,remote:true,name:b.name,items:b.items,color:COLORS[i%COLORS.length],mode:lp?'toggle':'restart',loop:lp,vol:.9,fin:lp?1:0,fout:lp?1:.3,order:'random',solo:false,endFade:false,bg:false,duck:0,bgNext:false},o,{id:b.id,remote:true,name:o.name||b.name,ghName:b.name,items:b.items})}
 const curPlay=()=>remote.plays.find(p=>p.key===view);
 function padsOf(v){const f=folderOf(v);if(f)return f.pads;if(!set.shared)return[];const pl=remote.plays.find(p=>p.key===v);return pl?pl.buttons.map(rpad):[]}
 const curPads=()=>padsOf(view);
@@ -388,17 +417,23 @@ function liveIn(key){return padsOf(key).some(p=>voices.has(p.id))}
 function renderHome(){const loc=lib.folders.map(f=>`<button class="fold" data-f="f:${esc(f.id)}" style="--c:${esc(f.color)}">${liveIn('f:'+f.id)?'<i class="live" title="Çalıyor"></i>':''}<b>${esc(f.name)}</b><small>${f.pads.length} buton</small></button>`).join('');
  const f=set.shared?remote.plays.map((p,i)=>`<button class="fold" data-f="${esc(p.key)}" style="--c:${COLORS[(i*3)%COLORS.length]}">${liveIn(p.key)?'<i class="live" title="Çalıyor"></i>':''}<b>${esc(p.name)}</b><small>ortak · ${p.buttons.length} buton</small></button>`).join(''):'';
  $('#folders').innerHTML=loc+f+'<button class="fold newf" id="newFolder"><b>+ Yeni klasör</b><small>oyun ya da sahne için</small></button>'}
-function meta(p){const n=p.items.filter(it=>!sopt(p,it).off).length;return n+' ses · '+pct(p.vol)+(p.loop?' · döngü':'')+(p.solo?' · solo':'')+(p.order==='seq'?' · sıralı':'')}
-function render(){const ps=curPads();grid.innerHTML=ps.map((p,i)=>`<div class="pad" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><button class="hit" data-act="play">${i<KEYS.length?`<span class="key">${KEYS[i].toUpperCase()}</span>`:''}<span class="tm"></span><i class="bar"></i><b>${esc(p.name)}</b><small>${esc(meta(p))}</small></button><button class="stop" data-act="stop" aria-label="${esc(p.name)} durdur">■</button></div>`).join('')+`${folderOf(view)?'<button class="add ok" id="addPad">+ Ses ekle</button>':''}`;mark()}
+function meta(p){const n=p.items.filter(it=>!sopt(p,it).off).length;return n+' ses · '+pct(p.vol)+(p.bg?' · ambiyans':(p.loop?' · döngü':'')+(p.solo?' · solo':''))+(p.order==='seq'?' · sıralı':'')}
+function render(){const ps=curPads();grid.innerHTML=ps.map((p,i)=>`<div class="pad${p.bg?' amb':''}" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><button class="hit" data-act="play">${i<KEYS.length?`<span class="key">${KEYS[i].toUpperCase()}</span>`:''}<span class="tm"></span><i class="bar"></i><b>${esc(p.name)}</b><small>${esc(meta(p))}</small></button><button class="stop" data-act="stop" aria-label="${esc(p.name)} durdur">■</button></div>`).join('')+`${folderOf(view)?'<button class="add ok" id="addPad">+ Ses ekle</button>':''}`;mark()}
 const nowEl=$('#now');
 function mark(){for(const el of grid.querySelectorAll('.pad'))el.classList.toggle('play',voices.has(el.dataset.id));
- const all=[...voices.values()].flat();nowEl.hidden=!all.length;
- nowEl.innerHTML=all.length?`<h4>Çalıyor (${all.length})</h4>`+all.map((v,i)=>`<div class="vo" style="--c:${esc(v.color)}"><i class="dot"></i><span class="nm">${esc(v.label)}</span><span class="t" data-t="${i}"></span><button data-vs="${i}" aria-label="Durdur">■</button></div>`).join(''):'';
+ applyDuck();const all=[...voices.values()].flat(),fx=all.filter(v=>!v.bg),bgIds=[...voices.keys()].filter(isBg);nowEl.hidden=!all.length;
+ if(nowEl.contains(document.activeElement)&&document.activeElement.type==='range'){tick();return}
+ nowEl.innerHTML=(bgIds.length?`<h4>Ambiyans (${bgIds.length})</h4>`+bgIds.map(id=>{const v=voices.get(id)[0],p=v.p;return`<div class="vo amb" style="--c:${esc(v.color)}"><i class="dot"></i><span class="nm">${esc(p.name)}</span><input type="range" min="0" max="1" step="0.01" value="${+p.vol}" data-bgv="${esc(id)}" aria-label="${esc(p.name)} sesi"><span class="t" data-bgp="${esc(id)}">${pct(p.vol)}</span><button data-bgs="${esc(id)}" aria-label="Ambiyansı durdur">■</button></div>`}).join(''):'')
+ +(fx.length?`<h4>Çalıyor (${fx.length})</h4>`+fx.map(v=>{const i=all.indexOf(v);return`<div class="vo" style="--c:${esc(v.color)}"><i class="dot"></i><span class="nm">${esc(v.label)}</span><span class="t" data-t="${i}"></span><button data-vs="${i}" aria-label="Durdur">■</button></div>`}).join(''):'');
  if(view==='home'&&!$('#home').hidden)renderHome();tick()}
-nowEl.addEventListener('click',e=>{const b=e.target.closest('[data-vs]');if(!b)return;const v=[...voices.values()].flat()[+b.dataset.vs];if(!v)return;fadeVoice(v,Math.max(.04,v.fout));const a=voices.get(v.pid);if(a){a.splice(a.indexOf(v),1);if(!a.length)voices.delete(v.pid)}mark()});
+function setPadVol(p,x){p.vol=x;if(p.remote){rset[p.id]=Object.assign(rset[p.id]||{},{vol:x});LS.set('conduit-rset',rset)}else save();
+ (voices.get(p.id)||[]).forEach(v=>{try{v.g.gain.cancelScheduledValues(ctx.currentTime);v.g.gain.setTargetAtTime(x*(v.svol==null?1:v.svol),ctx.currentTime,.05)}catch(e){}})}
+nowEl.addEventListener('input',e=>{const t=e.target;if(!t.dataset.bgv)return;const a=voices.get(t.dataset.bgv);if(!a||!a.length)return;const x=+t.value;setPadVol(a[0].p,x);const L=nowEl.querySelector('[data-bgp="'+CSS.escape(t.dataset.bgv)+'"]');if(L)L.textContent=pct(x)});
+nowEl.addEventListener('change',e=>{if(e.target.dataset.bgv){e.target.blur();mark()}});
+nowEl.addEventListener('click',e=>{const sb=e.target.closest('[data-bgs]');if(sb){stopPad(sb.dataset.bgs);return}const b=e.target.closest('[data-vs]');if(!b)return;const v=[...voices.values()].flat()[+b.dataset.vs];if(!v)return;fadeVoice(v,Math.max(.04,v.fout));const a=voices.get(v.pid);if(a){a.splice(a.indexOf(v),1);if(!a.length)voices.delete(v.pid)}mark()});
 let raf=0;function tick(){if(raf)return;const f=()=>{raf=0;if(!ctx)return;
  for(const el of grid.querySelectorAll('.pad')){const a=voices.get(el.dataset.id),bar=el.querySelector('.bar');if(!a||!a.length){bar.style.width='0';continue}const v=a[a.length-1];
-  const ps=v.pos();bar.style.width=(ps/v.len*100).toFixed(1)+'%';el.querySelector('.tm').textContent=v.loop?'∞':clock((v.len-ps)/v.rate)}
+  const ps=v.pos();bar.style.width=(ps/v.len*100).toFixed(1)+'%';el.querySelector('.tm').textContent=v.loop||v.bg?'∞':clock((v.len-ps)/v.rate)}
  const all=[...voices.values()].flat();nowEl.querySelectorAll('[data-t]').forEach(t=>{const v=all[+t.dataset.t];if(v)t.textContent=v.loop?'döngü':clock((v.len-v.pos())/v.rate)});
  an.getFloatTimeDomainData(anBuf);let m=0;for(const x of anBuf)m=Math.max(m,Math.abs(x));$('#meter').style.width=Math.min(100,m*100).toFixed(0)+'%';
  if(voices.size||m>.001)raf=requestAnimationFrame(f);else $('#meter').style.width='0'};raf=requestAnimationFrame(f)}
@@ -420,8 +455,8 @@ grid.addEventListener('click',e=>{if(lpFired){lpFired=false;return}
 $('#back').onclick=()=>go('home');
 $('#syncBtn').onclick=()=>sync(true);
 $('#setBtn').onclick=()=>{const d=$('#setBox');d.open=true;storInfo();window.scrollTo({top:d.getBoundingClientRect().top+window.scrollY-$('.top').offsetHeight-8,behavior:'smooth'})};
-$('#stopAll').onclick=()=>{if(ctx)stopAll(.05)};
-$('#fadeAll').onclick=()=>{if(ctx)stopAll(+set.fade)};
+$('#stopAll').onclick=()=>stopBtn(.05);
+$('#fadeAll').onclick=()=>stopBtn(+set.fade);
 $('#master').oninput=e=>{masterVol=+e.target.value;$('#masterPct').textContent=pct(masterVol);if(master)master.gain.setTargetAtTime(masterVol,ctx.currentTime,.03);LS.set('conduit-master',masterVol)};
 function toggleEdit(){editing=!editing;$('#editBtn').classList.toggle('on',editing);$('#editBtn').textContent=editing?'Bitti':'Düzenle';document.body.classList.toggle('editing',editing)}
 $('#editBtn').onclick=toggleEdit;
@@ -468,7 +503,7 @@ $('#gset').addEventListener('input',e=>{if(e.target.id==='gFade'){set.fade=+e.ta
 const ov=$('#ov'),sheet=$('#sheet');let rmArm=-1,rmT=0,sdel=0,cur=null,si=null,dl2=0,pv=null,pvRaf=0,seeking=false,sres=null;
 function itemName(p,it){if(it.kind!=='syn')return it.name||'Dosya';const same=p.items.filter(x=>x.kind==='syn'&&x.s===it.s);return(S[it.s]?S[it.s].n:it.s)+' '+(same.indexOf(it)+1)}
 function openEd(id){cur=curPads().find(p=>p.id===id);if(!cur)return;si=null;dl2=0;drawEd();ov.classList.add('open');sheet.scrollTop=0}
-function commit(){if(!cur)return;if(cur.remote){const{color,mode,loop,vol,fin,fout,order,solo,endFade}=cur;rset[cur.id]={color,mode,loop,vol,fin,fout,order,solo,endFade};if(cur.name&&cur.name!==cur.ghName)rset[cur.id].name=cur.name;LS.set('conduit-rset',rset)}else save()}
+function commit(){if(!cur)return;if(cur.remote){const{color,mode,loop,vol,fin,fout,order,solo,endFade,bg,duck,bgNext}=cur;rset[cur.id]={color,mode,loop,vol,fin,fout,order,solo,endFade,bg,duck,bgNext};if(cur.name&&cur.name!==cur.ghName)rset[cur.id].name=cur.name;LS.set('conduit-rset',rset)}else save()}
 function stopPv(){if(pv){const v=pv;pv=null;try{fadeVoice(v,.03)}catch(e){}}}
 function closeEd(){sheetMode=null;stopPv();commit();ov.classList.remove('open');cur=null;si=null;sres=null;render()}
 const slider=(id,label,min,max,step,val,fmt)=>`<label class="f"><span class="lab">${label} <b id="${id}V">${fmt(val)}</b></span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
@@ -477,15 +512,20 @@ function drawEd(){if(si!=null)return drawSnd();const p=cur,R=p.remote,s=(k,o)=>s
  <label class="f"><span>Buton adı</span><input type="text" id="edName" maxlength="40" value="${esc(p.name)}"></label>${R&&p.name!==p.ghName?`<p class="note" style="margin:-8px 0 12px">GitHub'daki adı: ${esc(p.ghName)} · <button class="btn" id="edOrigName" style="min-height:36px;padding:0 10px">Asıl adına dön</button></p>`:''}
  <div class="f"><span>Renk</span><div class="sw">${COLORS.map(c=>`<button data-col="${c}" style="--c:${c}" class="${c===p.color?'on':''}" aria-label="Renk ${c}"></button>`).join('')}</div></div>
  <h3>Çalma</h3>
+ <div class="f"><span>Arka plan sesi (ambiyans)</span>${s('bg',[['false','Hayır'],['true','Evet, sürekli çalsın']])}</div>
+ ${p.bg?`<p class="note" style="margin:-6px 0 12px">Basınca başlar, tekrar basınca durur. Hep döngüde çalar; başka klasöre geçsen, solo bir efekt çalsa ya da "Hepsini durdur"a bir kez bassan da devam eder. Alttaki "Ambiyans" çubuğundan sesini ayarlayıp durdurabilirsin.</p>
+ ${slider('edDuck','Efekt çalarken ambiyansı kıs',0,.9,.05,+p.duck||0,x=>x>0?'%'+Math.round(x*100)+' kıs':'Kısma')}
+ ${p.items.length>1?`<div class="f"><span>Havuzdaki sesler</span>${s('bgNext',[['false','Hep aynı sesi döngüle'],['true','Biri bitince diğerine geç']])}</div>`:''}
+ <div class="f"><span>Havuzdan seçim</span>${s('order',[['random','Rastgele (tekrarsız)'],['seq','Sırayla']])}</div>`:`
  <div class="f"><span>Tekrar basınca</span>${s('mode',[['restart','Yeni sesle baştan'],['layer','Üst üste çal'],['toggle','Durdur (aç/kapa)']])}</div>
  <div class="f"><span>Çalma şekli</span>${s('loop',[['false','Bir kez'],['true','Döngüde']])}</div>
  <div class="f"><span>Havuzdan seçim</span>${s('order',[['random','Rastgele (tekrarsız)'],['seq','Sırayla']])}</div>
- <div class="f"><span>Çalınca diğer sesler</span>${s('solo',[['false','Devam etsin'],['true','Yavaşça sussun (solo)']])}</div>
+ <div class="f"><span>Çalınca diğer sesler</span>${s('solo',[['false','Devam etsin'],['true','Yavaşça sussun (solo)']])}</div>`}
  <h3>Ses ve geçişler</h3>
  ${slider('edVol','Buton sesi',0,1,.01,p.vol,pct)}
  ${slider('edFin','Yumuşak giriş (fade in)',0,10,.1,+p.fin||0,sec)}
  ${slider('edFout','Yumuşak çıkış (durdurunca fade out)',0,10,.1,+p.fout||0,sec)}
- <div class="f"><span>Ses kendi bitince de fade out</span>${s('endFade',[['false','Hayır'],['true','Evet']])}</div>
+ ${p.bg?'':`<div class="f"><span>Ses kendi bitince de fade out</span>${s('endFade',[['false','Hayır'],['true','Evet']])}</div>`}
  <h3>Sesler (${p.items.length})</h3>
  <ul class="pool">${p.items.length?p.items.map((it,i)=>{const o=sopt(p,it),part=o.start||o.end,cu=o.vol!=null||o.fin!=null||o.fout!=null||(o.rate&&o.rate!==1);return`<li class="${o.off?'offi':''}"><span>${esc(itemName(p,it))}</span><em>${pct(o.vol==null?1:o.vol)}${part?' · '+fmtT(o.start||0)+'–'+(o.end?fmtT(o.end):'son'):''}${cu?' · özel':''}</em><button data-pre="${i}" aria-label="Dinle">▶</button><button data-snd="${i}" aria-label="Bu sesin ayarları">Ayar</button>${R?'':`<button data-rm="${i}" class="${rmArm===i?'del':''}" aria-label="Bu sesi sil">${rmArm===i?'Sil?':'✕'}</button>`}</li>`}).join(''):'<li class="none">Henüz ses yok.</li>'}</ul>
  <p class="note">Bir sesin sadece belli bir kısmını çalmak, seviyesini ya da fade'ini ayrı ayarlamak için yanındaki "Ayar"a bas.</p>
@@ -536,7 +576,7 @@ async function preview(p,it,opt){stopPv();if(!ensure())return;try{const res=awai
 ov.addEventListener('click',async e=>{if(e.target===ov)return closeEd();if(!cur)return;const t=e.target.closest('button');
  if(!t){if(e.target.id==='wave'){const r=e.target.getBoundingClientRect(),D=+sheet.dataset.dur,x=(e.clientX-r.left)/r.width*D;$('#pvSeek').value=x;$('#pvPos').textContent=fmtT(x);if(pv)preview(cur,cur.items[si],{from:x,whole:true});else drawWave()}return}
  const p=cur;
- if(t.dataset.set){const v=t.dataset.v;p[t.dataset.set]=v==='true'?true:v==='false'?false:v;commit();drawEd();return}
+ if(t.dataset.set){const v=t.dataset.v;p[t.dataset.set]=v==='true'?true:v==='false'?false:v;if(t.dataset.set==='bg'&&p.bg){if(!(+p.fin))p.fin=2;if((+p.fout||0)<1)p.fout=2;stopPad(p.id,.3)}commit();drawEd();return}
  if(t.dataset.col){p.color=t.dataset.col;commit();drawEd();return}
  if(t.dataset.pre){preview(p,p.items[+t.dataset.pre]);return}
  if(t.dataset.snd){sdel=0;rmArm=-1;si=+t.dataset.snd;drawEd();sheet.scrollTop=0;return}
@@ -551,7 +591,7 @@ ov.addEventListener('click',async e=>{if(e.target===ov)return closeEd();if(!cur)
  if(t.dataset.rm!=null&&t.dataset.rm!==''){const i=+t.dataset.rm;clearTimeout(rmT);if(rmArm!==i){rmArm=i;drawEd();rmT=setTimeout(()=>{rmArm=-1;if(cur&&si==null)drawEd()},3000);return}rmArm=-1;removeItem(p,i);drawEd();return}
  if(t.id==='sDel'){if(!sdel){sdel=1;const y=sheet.scrollTop;await drawSnd();sheet.scrollTop=y;return}sdel=0;stopPv();removeItem(p,si);si=null;drawEd();return}
  if(t.id==='sReset'){delete sset[skey(p,p.items[si])];LS.set('conduit-sset',sset);drawSnd();return}
- if(t.id==='edReset'){if(p.remote){delete rset[p.id];LS.set('conduit-rset',rset);cur=curPads().find(x=>x.id===p.id)}else{Object.assign(p,{mode:'restart',loop:false,vol:.9,fin:0,fout:.3,order:'random',solo:false,endFade:false});save()}drawEd();return}
+ if(t.id==='edReset'){if(p.remote){delete rset[p.id];LS.set('conduit-rset',rset);cur=curPads().find(x=>x.id===p.id)}else{Object.assign(p,{mode:'restart',loop:false,vol:.9,fin:0,fout:.3,order:'random',solo:false,endFade:false,bg:false,duck:0,bgNext:false});save()}drawEd();return}
  if(t.id==='edAddSyn'){p.items.push({kind:'syn',s:$('#edSyn').value,seed:Math.floor(Math.random()*1e9)});save();drawEd();return}
  if(t.id==='edOrigName'){cur.name=cur.ghName;commit();drawEd();return}
  if(t.id==='edDone')return closeEd();
@@ -561,6 +601,7 @@ ov.addEventListener('click',async e=>{if(e.target===ov)return closeEd();if(!cur)
 ov.addEventListener('input',e=>{if(!cur)return;const t=e.target,v=+t.value,L=$('#'+t.id+'V');
  if(t.id==='edName'){cur.name=t.value.trim()||(cur.remote?cur.ghName:'İsimsiz');commit();const h=sheet.querySelector('h2');if(h)h.textContent=cur.name;return}
  if(t.id==='edVol'){cur.vol=v;L.textContent=pct(v);commit();(voices.get(cur.id)||[]).forEach(x=>{try{x.g.gain.cancelScheduledValues(ctx.currentTime);x.g.gain.setTargetAtTime(v,ctx.currentTime,.03)}catch(er){}});return}
+ if(t.id==='edDuck'){cur.duck=v;L.textContent=v>0?'%'+Math.round(v*100)+' kıs':'Kısma';commit();applyDuck();return}
  if(t.id==='edFin'){cur.fin=v;L.textContent=sec(v);commit();return}
  if(t.id==='edFout'){cur.fout=v;L.textContent=sec(v);commit();return}
  if(t.id==='pvSeek'){seeking=true;$('#pvPos').textContent=fmtT(v);drawWave();return}
@@ -639,7 +680,7 @@ $('#upd').addEventListener('click',e=>{if(e.target.id==='updLater'){$('#upd').hi
 
 /* ---------- Klavye, geri tuşu, otomatik güncelleme ---------- */
 document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
- if(e.key==='Escape'){if(ov.classList.contains('open'))closeEd();else if(ctx)stopAll(.05);return}
+ if(e.key==='Escape'){if(ov.classList.contains('open'))closeEd();else stopBtn(.05);return}
  if(ov.classList.contains('open')||view==='home')return;const ps=curPads(),i=KEYS.indexOf(e.key.toLowerCase());
  if(i>=0&&ps[i]&&!e.repeat&&!e.metaKey&&!e.ctrlKey){e.preventDefault();play(ps[i])}});
 window.__back=()=>{if(ov.classList.contains('open')){if(si!=null){stopPv();si=null;drawEd()}else closeEd();return true}if(editing){toggleEdit();return true}if(view!=='home'){go('home');return true}return false};
