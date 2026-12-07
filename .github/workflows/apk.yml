@@ -1,0 +1,41 @@
+# APK'yı GitHub derler ve hep aynı anahtarla imzalar (secret'lar: KEYSTORE_B64, KEYSTORE_PASS).
+# Tetiklemek için "apk-<sürüm>" etiketi gönder (ör. apk-4.0). APK, Releases'a YYUTT-Conduit.apk olarak konur.
+# Sabit indirme bağlantısı: https://github.com/Kehmacun/conduit-sesler/releases/latest/download/YYUTT-Conduit.apk
+name: APK
+on:
+  push:
+    tags: ['apk-*']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Anahtar
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
+          KP: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KP" ]; then echo "::error::KEYSTORE_B64 / KEYSTORE_PASS secret eklenmemiş"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/conduit.jks"
+      - name: Derle
+        working-directory: kaynak/ConduitSes
+        env:
+          KS_FILE: ${{ runner.temp }}/conduit.jks
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp kaynak/ConduitSes/app/build/outputs/apk/release/app-release.apk YYUTT-Conduit.apk
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs YYUTT-Conduit.apk | grep SHA-256
+          gh release create "$GITHUB_REF_NAME" YYUTT-Conduit.apk --title "YYUTT Conduit ${GITHUB_REF_NAME#apk-}" --notes "Telefona indir, eski uygulamanın üzerine kur."

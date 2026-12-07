@@ -33,10 +33,13 @@ Kabuk genel amaçlı; çoğu yeni özellik sadece index.html ile yapılır. `NAT
 - Klasör paketi `.conduit`: "CONDUIT1" + uint32 LE başlık uzunluğu + başlık JSON + ses verileri (bkz. packFolders/doImport).
 
 ## APK gerektiren değişiklikler
-Sadece köprüde olmayan bir yetenek (yeni Android izni, yeni servis) gerekirse; `MainActivity.java`, `AndroidManifest.xml` değişirse uzaktan güncelleme yetmez:
-`kaynak/ConduitSes/app/build.gradle` içinde versionCode artır (şu an 9 / 4.0), köprüye yetenek eklediysen `API` sayısını artır, Gav'a Antigravity için derleme promptu ver
-(proje Gav'ın PC'sindeki ConduitSes klasöründe; local.properties, gradlew*, gradle-wrapper.jar dokunulmaz;
-`.\gradlew.bat assembleDebug`; APK'yı YYUTT-Conduit.apk adıyla köke kopyala). Aynı bilgisayarda derlenen APK eskisinin üzerine kurulur.
+Sadece köprüde olmayan bir yetenek (yeni Android izni, yeni servis) gerekirse; `MainActivity.java`, `AndroidManifest.xml` değişirse uzaktan güncelleme yetmez.
+APK'yı GitHub Actions derler (`.github/workflows/apk.yml`), hep aynı anahtarla imzalar (secret'lar: KEYSTORE_B64, KEYSTORE_PASS;
+anahtar depoda DEĞİL, sadece Gav'ın GitHub secret'larında). Adımlar: `kaynak/ConduitSes/app/build.gradle` içinde versionCode artır
+(şu an 9 / 4.0), köprüye yetenek eklediysen `API` sayısını artır, Java'yı android.jar + javac ile kontrol et, push et,
+sonra `apk-<sürüm>` etiketi gönder (`git tag apk-4.1 && git push origin apk-4.1`). APK Releases'a gelir; sabit bağlantı:
+https://github.com/Kehmacun/conduit-sesler/releases/latest/download/YYUTT-Conduit.apk
+Antigravity ile DERLEME: her sohbette yeni anahtar üretir, APK eskisinin üzerine kurulmaz.
 
 ## Veri
 Kullanıcı verisi telefonda: localStorage (`conduit-lib-v1` klasörler/butonlar, `conduit-sset` ses ayarları,
