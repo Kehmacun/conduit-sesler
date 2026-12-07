@@ -36,8 +36,8 @@ Kabuk genel amaçlı; çoğu yeni özellik sadece index.html ile yapılır. `NAT
 Sadece köprüde olmayan bir yetenek (yeni Android izni, yeni servis) gerekirse; `MainActivity.java`, `AndroidManifest.xml` değişirse uzaktan güncelleme yetmez.
 APK'yı GitHub Actions derler (`.github/workflows/apk.yml`), hep aynı anahtarla imzalar (secret'lar: KEYSTORE_B64, KEYSTORE_PASS;
 anahtar depoda DEĞİL, sadece Gav'ın GitHub secret'larında). Adımlar: `kaynak/ConduitSes/app/build.gradle` içinde versionCode artır
-(şu an 9 / 4.0), köprüye yetenek eklediysen `API` sayısını artır, Java'yı android.jar + javac ile kontrol et, push et,
-sonra `apk-<sürüm>` etiketi gönder (`git tag apk-4.1 && git push origin apk-4.1`). APK Releases'a gelir; sabit bağlantı:
+(şu an 9 / 4.0), köprüye yetenek eklediysen `API` sayısını artır, Java'yı android.jar + javac ile kontrol et,
+push et: Actions o versionCode için Release yoksa kendisi derler (etiket gönderme; bu bağlantıdan etiket push'u engelli). APK Releases'a `apk-<ad>-<kod>` olarak gelir; sabit bağlantı:
 https://github.com/Kehmacun/conduit-sesler/releases/latest/download/YYUTT-Conduit.apk
 Antigravity ile DERLEME: her sohbette yeni anahtar üretir, APK eskisinin üzerine kurulmaz.
 

@@ -1,10 +1,13 @@
 # APK'yı GitHub derler ve hep aynı anahtarla imzalar (secret'lar: KEYSTORE_B64, KEYSTORE_PASS).
-# Tetiklemek için "apk-<sürüm>" etiketi gönder (ör. apk-4.0). APK, Releases'a YYUTT-Conduit.apk olarak konur.
+# main'e Android projesi değişikliği gidince çalışır; app/build.gradle'daki versionCode için daha önce
+# Release yoksa derler ve "apk-<versionName>-<versionCode>" adıyla yayınlar (yoksa hiçbir şey yapmaz).
 # Sabit indirme bağlantısı: https://github.com/Kehmacun/conduit-sesler/releases/latest/download/YYUTT-Conduit.apk
 name: APK
 on:
   push:
-    tags: ['apk-*']
+    branches: [main]
+    paths: ['kaynak/ConduitSes/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -12,14 +15,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Sürüm
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          G=kaynak/ConduitSes/app/build.gradle
+          C=$(grep -oP 'versionCode\s+\K[0-9]+' $G); N=$(grep -oP "versionName\s+'\K[^']+" $G)
+          T="apk-$N-$C"; echo "tag=$T" >> $GITHUB_OUTPUT; echo "name=$N" >> $GITHUB_OUTPUT
+          if gh release view "$T" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "skip=1" >> $GITHUB_OUTPUT; echo "$T zaten var"; fi
       - uses: actions/setup-java@v4
+        if: steps.v.outputs.skip != '1'
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.v.outputs.skip != '1'
         with:
           gradle-version: '8.8'
       - name: Anahtar
+        if: steps.v.outputs.skip != '1'
         env:
           KS: ${{ secrets.KEYSTORE_B64 }}
           KP: ${{ secrets.KEYSTORE_PASS }}
@@ -27,15 +42,17 @@ jobs:
           if [ -z "$KS" ] || [ -z "$KP" ]; then echo "::error::KEYSTORE_B64 / KEYSTORE_PASS secret eklenmemiş"; exit 1; fi
           echo "$KS" | base64 -d > "$RUNNER_TEMP/conduit.jks"
       - name: Derle
+        if: steps.v.outputs.skip != '1'
         working-directory: kaynak/ConduitSes
         env:
           KS_FILE: ${{ runner.temp }}/conduit.jks
           KS_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: gradle assembleRelease --no-daemon --stacktrace
       - name: Yayınla
+        if: steps.v.outputs.skip != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp kaynak/ConduitSes/app/build/outputs/apk/release/app-release.apk YYUTT-Conduit.apk
           "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs YYUTT-Conduit.apk | grep SHA-256
-          gh release create "$GITHUB_REF_NAME" YYUTT-Conduit.apk --title "YYUTT Conduit ${GITHUB_REF_NAME#apk-}" --notes "Telefona indir, eski uygulamanın üzerine kur."
+          gh release create "${{ steps.v.outputs.tag }}" YYUTT-Conduit.apk --target "$GITHUB_SHA" --latest --title "YYUTT Conduit ${{ steps.v.outputs.name }}" --notes "Telefona indir, eski uygulamanın üzerine kur."
