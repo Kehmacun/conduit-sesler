@@ -4,6 +4,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 4.0: uygulama içinden ses kaydı (mikrofon) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- 4.0: ekran kilitliyken çalmaya devam (ön plan hizmeti + bildirim) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"
@@ -21,19 +29,37 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- WhatsApp vb. uygulamalardan "Paylaş → YYUTT Conduit" -->
+            <!-- WhatsApp vb. uygulamalardan "Paylaş → YYUTT Conduit": her tür dosya ve metin (bağlantı).
+                 Ne yapılacağına sayfa (index.html) karar verir; böylece yeni dosya türleri APK'sız eklenir. -->
             <intent-filter android:label="YYUTT Conduit">
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="audio/*" />
+                <data android:mimeType="*/*" />
             </intent-filter>
+            <!-- Dosyaya dokununca "Birlikte aç → YYUTT Conduit" (ör. WhatsApp'ta gelen klasör paketi) -->
             <intent-filter android:label="YYUTT Conduit">
-                <action android:name="android.intent.action.SEND" />
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-conduit" />
+                <data android:mimeType="audio/*" />
                 <data android:mimeType="application/ogg" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <provider
+            android:name=".FilesProvider"
+            android:authorities="com.conduit.ses.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

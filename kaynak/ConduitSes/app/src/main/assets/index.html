@@ -188,7 +188,7 @@ body[data-size=xl] .pad b{font-size:34px}
 /* === KURULUM: GitHub deposu "kullaniciadi/depoadi" === */
 const REPO_DEFAULT='Kehmacun/conduit-sesler';
 const BRANCH_DEFAULT='main';
-const VERSION='3.0.6';
+const VERSION='3.1.0';
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -260,7 +260,10 @@ const save=()=>LS.set('conduit-lib-v1',lib);
 const allLocal=()=>lib.folders.flatMap(f=>f.pads);
 const folderOf=v=>typeof v==='string'&&v.startsWith('f:')?lib.folders.find(f=>'f:'+f.id===v):null;
 const folderOfPad=p=>lib.folders.find(f=>f.pads.includes(p));
-const SETDEF={size:'l',fade:2.5,repo:REPO_DEFAULT,branch:BRANCH_DEFAULT,theme:'dark',vib:true,auto:45,hints:true,lp:true,shared:false};
+const SETDEF={size:'l',fade:2.5,repo:REPO_DEFAULT,branch:BRANCH_DEFAULT,theme:'dark',vib:true,auto:45,hints:true,lp:true,shared:false,bgPlay:true};
+// Android köprüsü sürümü (API 2 = APK 4.0+). Eski APK'da 0: yeni yerel özellikler gizlenir.
+const NAT=(()=>{try{return window.Android&&Android.api?+Android.api()||0:0}catch(e){return 0}})();
+
 let set=Object.assign({},SETDEF,LS.get('conduit-set',{}));if(!set.repo)set.repo=REPO_DEFAULT;
 let remote=LS.get('conduit-remote',{repo:'',sha:'',at:0,plays:[]});
 let rset=LS.get('conduit-rset',{});   // GitHub butonlarının ayarları (bu cihazda)
@@ -335,7 +338,7 @@ function startVoice(p,it,res,o,label,opt={}){
  if(!loop&&(p.endFade||opt.chain)&&o.fout>0){const endT=now+len/o.rate,a=Math.max(now+o.fin,endT-o.fout);g.gain.setValueAtTime(o.vol,a);g.gain.linearRampToValueAtTime(0,endT)}
  if(v.bg){v.dk=ctx.createGain();v.dk.gain.value=duckLevel(p);g.connect(v.dk);v.dk.connect(master)}else g.connect(master);return v}
 async function play(p){
- if(!ensure())return;if(set.vib&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
+ if(!ensure())return;vib(12);
  const vs=voices.get(p.id)||[];
  if(vs.length){if(p.mode==='toggle'||p.bg){stopPad(p.id);return}if(p.mode==='restart')stopPad(p.id,.06)}
  if(p.bg)return bgStart(p);
@@ -420,7 +423,8 @@ function renderHome(){const loc=lib.folders.map(f=>`<button class="fold" data-f=
 function meta(p){const n=p.items.filter(it=>!sopt(p,it).off).length;return n+' ses · '+pct(p.vol)+(p.bg?' · ambiyans':(p.loop?' · döngü':'')+(p.solo?' · solo':''))+(p.order==='seq'?' · sıralı':'')}
 function render(){const ps=curPads();grid.innerHTML=ps.map((p,i)=>`<div class="pad${p.bg?' amb':''}" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><button class="hit" data-act="play">${i<KEYS.length?`<span class="key">${KEYS[i].toUpperCase()}</span>`:''}<span class="tm"></span><i class="bar"></i><b>${esc(p.name)}</b><small>${esc(meta(p))}</small></button><button class="stop" data-act="stop" aria-label="${esc(p.name)} durdur">■</button></div>`).join('')+`${folderOf(view)?'<button class="add ok" id="addPad">+ Ses ekle</button>':''}`;mark()}
 const nowEl=$('#now');
-function mark(){for(const el of grid.querySelectorAll('.pad'))el.classList.toggle('play',voices.has(el.dataset.id));
+let alive=false;function keepAlive(){const on=NAT>=2&&set.bgPlay!==false&&voices.size>0;if(on===alive)return;alive=on;try{Android.keepAlive(on,'Ses çalıyor')}catch(e){}}
+function mark(){for(const el of grid.querySelectorAll('.pad'))el.classList.toggle('play',voices.has(el.dataset.id));keepAlive();
  applyDuck();const all=[...voices.values()].flat(),fx=all.filter(v=>!v.bg),bgIds=[...voices.keys()].filter(isBg);nowEl.hidden=!all.length;
  if(nowEl.contains(document.activeElement)&&document.activeElement.type==='range'){tick();return}
  nowEl.innerHTML=(bgIds.length?`<h4>Ambiyans (${bgIds.length})</h4>`+bgIds.map(id=>{const v=voices.get(id)[0],p=v.p;return`<div class="vo amb" style="--c:${esc(v.color)}"><i class="dot"></i><span class="nm">${esc(p.name)}</span><input type="range" min="0" max="1" step="0.01" value="${+p.vol}" data-bgv="${esc(id)}" aria-label="${esc(p.name)} sesi"><span class="t" data-bgp="${esc(id)}">${pct(p.vol)}</span><button data-bgs="${esc(id)}" aria-label="Ambiyansı durdur">■</button></div>`}).join(''):'')
@@ -438,12 +442,12 @@ let raf=0;function tick(){if(raf)return;const f=()=>{raf=0;if(!ctx)return;
  an.getFloatTimeDomainData(anBuf);let m=0;for(const x of anBuf)m=Math.max(m,Math.abs(x));$('#meter').style.width=Math.min(100,m*100).toFixed(0)+'%';
  if(voices.size||m>.001)raf=requestAnimationFrame(f);else $('#meter').style.width='0'};raf=requestAnimationFrame(f)}
 let flT=0,flFired=false;const fl=$('#folders');
-fl.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-f^="f:"]');flFired=false;if(!b)return;clearTimeout(flT);flT=setTimeout(()=>{flFired=true;if(set.vib&&navigator.vibrate)try{navigator.vibrate(30)}catch(x){}openFolder(b.dataset.f.slice(2))},600)});
+fl.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-f^="f:"]');flFired=false;if(!b)return;clearTimeout(flT);flT=setTimeout(()=>{flFired=true;vib(30);openFolder(b.dataset.f.slice(2))},600)});
 ['pointerup','pointercancel','pointerleave'].forEach(n=>fl.addEventListener(n,()=>clearTimeout(flT)));
 fl.addEventListener('contextmenu',e=>e.preventDefault());
 fl.addEventListener('click',e=>{if(flFired){flFired=false;return}if(e.target.closest('#newFolder')){openFolder(null);return}const b=e.target.closest('[data-f]');if(b)go(b.dataset.f)});
 let lpT=0,lpFired=false;
-grid.addEventListener('pointerdown',e=>{const h=e.target.closest('.hit');lpFired=false;if(!h||!set.lp||editing)return;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;if(set.vib&&navigator.vibrate)try{navigator.vibrate(30)}catch(x){}openEd(h.closest('.pad').dataset.id)},600)});
+grid.addEventListener('pointerdown',e=>{const h=e.target.closest('.hit');lpFired=false;if(!h||!set.lp||editing)return;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;vib(30);openEd(h.closest('.pad').dataset.id)},600)});
 ['pointerup','pointercancel','pointerleave'].forEach(n=>grid.addEventListener(n,()=>clearTimeout(lpT)));
 grid.addEventListener('contextmenu',e=>e.preventDefault());
 grid.addEventListener('click',e=>{if(lpFired){lpFired=false;return}
@@ -474,6 +478,7 @@ function applySet(){document.body.dataset.size=set.size;document.body.classList.
  <h3>Çalma</h3>
  <label class="f"><span class="lab">"Yavaşça kıs" süresi <b id="fadeV">${sec(set.fade)}</b></span><input type="range" id="gFade" min="0.5" max="10" step="0.5" value="${set.fade}"></label>
  <div class="f"><span>Dokununca titreşim</span>${g('vib',[['true','Açık'],['false','Kapalı']])}</div>
+ ${NAT>=2?`<div class="f"><span>Ekran kilitlenince de çalmaya devam etsin</span>${g('bgPlay',[['true','Açık'],['false','Kapalı']])}</div>`:''}
  <div class="f"><span>Uzun basınca buton ayarları</span>${g('lp',[['true','Açık'],['false','Kapalı']])}</div>
  <h3>Uygulama</h3>
  <div class="f"><span>Sürüm ${VERSION}${window.Android&&Android.cached&&Android.cached()?' (uzaktan güncellendi)':''}</span><div class="foot" style="margin:0"><button class="btn" id="gUpd">Güncellemeyi kontrol et</button>${window.Android&&Android.cached&&Android.cached()?'<button class="btn" id="gBuiltin">Yüklü ilk sürüme dön</button>':''}</div></div>
@@ -483,19 +488,24 @@ function applySet(){document.body.dataset.size=set.size;document.body.classList.
  <label class="f"><span>Dal (branch)</span><input type="text" id="gBranch" value="${esc(set.branch||'main')}" autocapitalize="off" spellcheck="false"></label>
  <div class="f"><span>Otomatik kontrol</span>${g('auto',[[0,'Kapalı'],[20,'20 sn'],[45,'45 sn'],[120,'2 dk']])}</div>
  <div class="f"><span>&nbsp;</span><div class="foot" style="margin:0"><button class="btn on" id="gSave">Kaydet ve güncelle</button></div></div>
+ <h3>Paylaşma ve yedek</h3>
+ ${window.Android&&NAT<2?'<p class="note">Klasör paylaşma ve yedek için uygulamanın yeni sürümünü (APK 4.0) kur.</p>':`<div class="f"><span>Tüm klasörler tek dosyada (sesler ve ayarlarla). Telefon değiştirirken ya da ekiple paylaşmak için.</span><div class="foot" style="margin:0"><button class="btn" id="bkShare">Yedeği paylaş</button>${NAT>=2?'<button class="btn" id="bkSave">Dosyaya kaydet</button>':''}<label class="btn" style="display:inline-flex;align-items:center">Paket / yedek içe al<input type="file" id="bkFile" accept=".conduit,application/octet-stream,application/x-conduit" hidden></label></div></div>
+ <p class="note">Tek bir klasörü paylaşmak için klasöre uzun bas → "Klasörü paylaş". Gelen dosyaya WhatsApp'ta dokun ya da Paylaş → YYUTT Conduit de.</p>`}
  <h3>Depolama ve sıfırlama</h3>
  <div class="f"><span id="stor">Hesaplanıyor…</span><div class="foot" style="margin:0"><button class="btn" id="gRedl">İndirilenleri yeniden indir</button></div></div>
  <div class="f"><span>Sıfırla</span><div class="foot" style="margin:0"><button class="btn" id="resetBtn">Hazır sesler klasörünü ekle</button><button class="btn del" id="resetAll">${ra?'Emin misin? Tekrar bas':'Tüm ses ayarlarını sıfırla'}</button></div></div>
  <p class="note">YYUTT Conduit ${VERSION}</p>`;storInfo()}
 async function storInfo(){try{const keys=await idbDo('readonly',s=>s.getAllKeys());const n=keys.filter(k=>String(k).startsWith('r:')).length;let mb='';try{const e=await navigator.storage.estimate();mb=' · '+(e.usage/1048576).toFixed(1)+' MB'}catch(x){}const el=$('#stor');if(el)el.textContent=n+' GitHub sesi telefonda kayıtlı'+mb}catch(e){}}
 $('#gset').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
- for(const k of['size','theme','hints','vib','lp','auto','shared'])if(t.hasAttribute('data-g-'+k)){let v=t.getAttribute('data-g-'+k);set[k]=v==='true'?true:v==='false'?false:k==='auto'?+v:v;applySet();if(k==='shared'){renderAll();if(set.shared)sync(true)}return}
+ for(const k of['size','theme','hints','vib','lp','auto','shared','bgPlay'])if(t.hasAttribute('data-g-'+k)){let v=t.getAttribute('data-g-'+k);set[k]=v==='true'?true:v==='false'?false:k==='auto'?+v:v;applySet();if(k==='shared'){renderAll();if(set.shared)sync(true)}return}
  if(t.id==='gSave'){set.repo=$('#gRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/+$/,'');set.branch=$('#gBranch').value.trim()||'main';applySet();sync(true);return}
  if(t.id==='gRedl'){const keys=await idbDo('readonly',s=>s.getAllKeys());for(const k of keys)if(String(k).startsWith('r:'))await idbDo('readwrite',s=>s.delete(k));cache.clear();remote.sha='';sync(true);return}
+ if(t.id==='bkShare'||t.id==='bkSave'){exportFolders(lib.folders,'Conduit yedek '+new Date().toLocaleDateString('tr-TR').replace(/\./g,'-'),t.id==='bkShare'?'share':'save');return}
  if(t.id==='resetBtn'){lib.folders.push({id:'f'+nid(),name:'Hazır sesler',color:'#4a4650',pads:DEF()});save();applySet();renderAll();toast('Hazır sesler klasörü eklendi');return}
  if(t.id==='gUpd'){if(window.Android){toast('Kontrol ediliyor…');updSeen=false;Android.checkUpdate();setTimeout(()=>{if(!updSeen)toast('Uygulama güncel')},8000)}else toast('Sadece telefonda çalışır');return}
  if(t.id==='gBuiltin'){if(window.Android)Android.resetApp();return}
  if(t.id==='resetAll'){if(!ra){ra=1;applySet();setTimeout(()=>{ra=0;applySet()},3000);return}ra=0;rset={};sset={};LS.set('conduit-rset',rset);LS.set('conduit-sset',sset);applySet();renderAll();toast('Buton ve ses ayarları sıfırlandı')}});
+$('#gset').addEventListener('change',e=>{if(e.target.id==='bkFile'&&e.target.files[0]){importFile(e.target.files[0]);e.target.value=''}});
 $('#setBox').addEventListener('toggle',()=>{if($('#setBox').open)storInfo()});
 $('#gset').addEventListener('input',e=>{if(e.target.id==='gFade'){set.fade=+e.target.value;$('#fadeV').textContent=sec(set.fade);LS.set('conduit-set',set)}});
 
@@ -505,7 +515,7 @@ function itemName(p,it){if(it.kind!=='syn')return it.name||'Dosya';const same=p.
 function openEd(id){cur=curPads().find(p=>p.id===id);if(!cur)return;si=null;dl2=0;drawEd();ov.classList.add('open');sheet.scrollTop=0}
 function commit(){if(!cur)return;if(cur.remote){const{color,mode,loop,vol,fin,fout,order,solo,endFade,bg,duck,bgNext}=cur;rset[cur.id]={color,mode,loop,vol,fin,fout,order,solo,endFade,bg,duck,bgNext};if(cur.name&&cur.name!==cur.ghName)rset[cur.id].name=cur.name;LS.set('conduit-rset',rset)}else save()}
 function stopPv(){if(pv){const v=pv;pv=null;try{fadeVoice(v,.03)}catch(e){}}}
-function closeEd(){sheetMode=null;stopPv();commit();ov.classList.remove('open');cur=null;si=null;sres=null;render()}
+function closeEd(){if(sheetMode==='imp')impEnd();sheetMode=null;stopPv();commit();ov.classList.remove('open');cur=null;si=null;sres=null;render()}
 const slider=(id,label,min,max,step,val,fmt)=>`<label class="f"><span class="lab">${label} <b id="${id}V">${fmt(val)}</b></span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
 function drawEd(){if(si!=null)return drawSnd();const p=cur,R=p.remote,s=(k,o)=>seg('data-set="'+k+'" data-v',p[k],o);
  sheet.innerHTML=`<h2>${esc(p.name)}</h2><p class="sub">Buton ayarları${R?' · bu telefonda saklanır':''}</p>
@@ -624,7 +634,7 @@ function drawFolder(){const f=fEdit,col=f?f.color:(window._fcol||COLORS[lib.fold
  sheet.innerHTML=`<h2>${f?'Klasör ayarları':'Yeni klasör'}</h2><p class="sub">Klasörler sadece bu telefonda durur.</p>
  <label class="f"><span>Klasör adı</span><input type="text" id="fName" maxlength="40" value="${esc(f?f.name:'')}" placeholder="Örneğin Periferi, 2. perde"></label>
  <div class="f"><span>Renk</span><div class="sw">${COLORS.concat('#4a4650').map(c=>`<button data-fcol="${c}" style="--c:${c}" class="${c===col?'on':''}" aria-label="Renk ${c}"></button>`).join('')}</div></div>
- <div class="foot"><button class="btn on" id="fSave">${f?'Kaydet':'Klasörü aç'}</button><button class="btn" id="fCancel">Vazgeç</button>${f?`<button class="btn" id="fUp">← Öne al</button><button class="btn del" id="fDel">${fdel?'İçindeki '+f.pads.length+' butonla silinsin mi? Tekrar bas':'Klasörü sil'}</button>`:''}</div>`;
+ <div class="foot"><button class="btn on" id="fSave">${f?'Kaydet':'Klasörü aç'}</button><button class="btn" id="fCancel">Vazgeç</button>${f?`<button class="btn" id="fUp">← Öne al</button>${f.pads.length?`<button class="btn" id="fShare">Klasörü paylaş</button>${NAT>=2?'<button class="btn" id="fSaveFile">Dosyaya kaydet</button>':''}`:''}<button class="btn del" id="fDel">${fdel?'İçindeki '+f.pads.length+' butonla silinsin mi? Tekrar bas':'Klasörü sil'}</button>`:''}</div>`;
  window._fcol=col;if(!f)setTimeout(()=>{const n=$('#fName');n&&n.focus()},60)}
 function openAdd(files,folderId){stopPv();cur=null;sheetMode='add';const fid=lib.folders.some(f=>f.id===folderId)?folderId:(lib.folders[0]?lib.folders[0].id:'__new');
  add={files:files||[],folder:fid,mode:'each',btn:'',newName:''};drawAdd();ov.classList.add('open');sheet.scrollTop=0}
@@ -635,7 +645,8 @@ function drawAdd(){const n=add.files.length,one=n===1||add.mode==='one';
  sheet.innerHTML=`<h2>Ses ekle</h2><p class="sub">Sesler bu telefona kaydedilir, internetsiz çalar.</p>
  <div class="f"><span>Seçilen sesler (${n})</span><ul class="pool">${n?add.files.map((f,i)=>`<li><span>${esc(f.name)}</span><em>${mb(f.blob.size)}</em><button data-adrm="${i}" aria-label="Çıkar">✕</button></li>`).join(''):'<li class="none">Henüz ses seçilmedi.</li>'}</ul>
  <div class="adds"><label class="btn${n?'':' on'}" style="display:inline-flex;align-items:center">${n?'Başka ses seç':'Telefondan ses seç'}<input type="file" id="adFile" accept="audio/*" multiple hidden></label></div>
- <p class="note">WhatsApp'tan gelen sesi de ekleyebilirsin: sese uzun bas → Paylaş → YYUTT Conduit.</p></div>
+ <p class="note">WhatsApp'tan gelen sesi de ekleyebilirsin: sese uzun bas → Paylaş → YYUTT Conduit.</p>
+ ${NAT>=2?`<div class="trow" style="margin-top:8px"><input type="url" id="adUrl" placeholder="ya da ses dosyası bağlantısı (https://…)" autocapitalize="off" spellcheck="false"><button class="nowb" id="adUrlGo">İndir</button></div>`:''}</div>
  <label class="f"><span>Hangi klasöre</span><select id="adFolder">${lib.folders.map(f=>`<option value="${esc(f.id)}" ${f.id===add.folder?'selected':''}>${esc(f.name)}</option>`).join('')}<option value="__new" ${add.folder==='__new'?'selected':''}>+ Yeni klasör…</option></select></label>
  ${add.folder==='__new'?`<label class="f"><span>Yeni klasörün adı</span><input type="text" id="adNewName" maxlength="40" value="${esc(add.newName)}" placeholder="Örneğin Periferi"></label>`:''}
  ${n>1?`<div class="f"><span>Butonlar</span>${seg('data-admode',add.mode,[['each','Her ses ayrı buton'],['one','Hepsi tek butonda (rastgele çalsın)']])}</div>`:''}
@@ -652,29 +663,147 @@ async function doAdd(){if(adding||!add.files.length)return;adding=true;const go2
   save();const n=items.length;closeEd();go('f:'+F.id);toast(n+' ses eklendi · '+F.name)}
  catch(e){toast('Kaydedilemedi: '+(e.message||'hata')+' (telefonda yer var mı?)');if(go2){go2.disabled=false;go2.textContent='Ekle'}}finally{adding=false}}
 ov.addEventListener('click',e=>{if(!sheetMode||e.target===ov)return;const t=e.target.closest('button');if(!t)return;
+ if(sheetMode==='imp'){if(t.dataset.impmode){imp.mode=t.dataset.impmode;drawImport();return}if(t.id==='impCancel'){if(!imp.running)closeEd();return}if(t.id==='impGo')doImport();return}
  if(sheetMode==='folder'){
   if(t.dataset.fcol){window._fcol=t.dataset.fcol;if(fEdit){fEdit.color=t.dataset.fcol;save()}const nm=$('#fName').value;drawFolder();$('#fName').value=nm;return}
   if(t.id==='fCancel')return closeEd();
   if(t.id==='fSave'){const nm=$('#fName').value.trim();if(fEdit){fEdit.name=nm||fEdit.name;save();closeEd();renderAll()}else{const F={id:'f'+nid(),name:nm||'Yeni klasör',color:window._fcol,pads:[]};lib.folders.push(F);save();closeEd();go('f:'+F.id);toast('Klasör açıldı. Şimdi "+ Ses ekle"ye bas.')}return}
+  if(t.id==='fShare'||t.id==='fSaveFile'){const F=fEdit;closeEd();exportFolders([F],F.name,t.id==='fShare'?'share':'save');return}
   if(t.id==='fUp'){const i=lib.folders.indexOf(fEdit);if(i>0){lib.folders.splice(i,1);lib.folders.splice(i-1,0,fEdit);save();toast('Öne alındı')}return}
   if(t.id==='fDel'){if(!fdel){fdel=1;drawFolder();return}const F=fEdit;F.pads.forEach(p=>stopPad(p.id,.05));lib.folders=lib.folders.filter(x=>x!==F);F.pads.forEach(p=>p.items.forEach(dropFile));save();closeEd();go('home');toast('Klasör silindi');return}}
  if(sheetMode==='add'){
   if(t.dataset.adrm){add.files.splice(+t.dataset.adrm,1);if(add.files.length!==1&&add.mode!=='one')add.btn='';drawAdd();return}
   if(t.dataset.admode){add.mode=t.dataset.admode;add.btn='';drawAdd();return}
   if(t.id==='adCancel')return closeEd();
-  if(t.id==='adGo'){doAdd();return}}});
+  if(t.id==='adGo'){doAdd();return}
+  if(t.id==='adUrlGo'){const u=$('#adUrl').value;t.disabled=true;fetchLink(u).then(f=>{if(f&&add&&sheetMode==='add'){const was=add.files.length;add.files.push(f);if(!was)add.btn='';drawAdd()}else t.disabled=false})}}});
 ov.addEventListener('input',e=>{if(sheetMode!=='add')return;const t=e.target;if(t.id==='adBtn')add.btn=t.value;if(t.id==='adNewName')add.newName=t.value});
 ov.addEventListener('change',e=>{if(sheetMode!=='add')return;const t=e.target;
  if(t.id==='adFolder'){add.folder=t.value;drawAdd();return}
  if(t.id==='adFile'){const fs=[...t.files].map(f=>({name:f.name,blob:f}));const was=add.files.length;add.files.push(...fs);if(was===0&&add.files.length===1)add.btn='';drawAdd()}});
 ov.addEventListener('keydown',e=>{if(sheetMode&&e.key==='Enter'&&e.target.matches('input[type=text]')){e.preventDefault();if(sheetMode==='folder')$('#fSave').click();else if(add&&add.files.length)doAdd()}});
 
+/* ---------- Android köprüsü (API 2: APK 4.0 ve sonrası) ---------- */
+// Eski APK'larda (3.0.x) NAT=0 olur; o zaman bu özellikler gizlenir, gerisi aynen çalışır.
+const natWait=new Map();
+window.__native=ev=>{if(!ev||typeof ev!=='object')return;if(ev.type==='toast'&&ev.text){toast(String(ev.text));return}
+ const k=ev.type+':'+(ev.id||ev.name||''),f=natWait.get(k);if(f){if(ev.type!=='progress')natWait.delete(k);f(ev)}};
+const natOn=(type,id,fn)=>natWait.set(type+':'+id,fn),natOnce=(type,id)=>new Promise(r=>natOn(type,id,r));
+const yieldUI=()=>new Promise(r=>setTimeout(r,0));
+function b2u(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function u2b(u){let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+function busy(m){if(m){toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(tt)}else toastEl.classList.remove('show')}
+function vib(ms){if(!set.vib)return;try{if(NAT>=2)Android.vibrate(ms);else if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
+// Okuyucular: {size,name,mime,read(off,len)→Uint8Array}
+function natReader(id){let i={};try{i=JSON.parse(Android.blobInfo(id)||'{}')}catch(e){}
+ return{id,size:i.size==null?-1:+i.size,name:String(i.name||'dosya'),mime:String(i.mime||''),async read(off,len){const s=Android.blobRead(id,off,len);if(s==='ERR')throw Error('dosya okunamadı');await yieldUI();return s?b2u(s):new Uint8Array(0)}}}
+function fileReader(f){return{size:f.size,name:f.name,mime:f.type,async read(off,len){return new Uint8Array(await f.slice(off,off+len).arrayBuffer())}}}
+async function readExact(r,off,len){const out=new Uint8Array(len);let got=0;while(got<len){const c=await r.read(off+got,Math.min(2097152,len-got));if(!c.length)throw Error('dosya eksik ya da bozuk');out.set(c,got);got+=c.length}return out}
+async function readAllR(r,max){const parts=[];let off=0;for(;;){const c=await r.read(off,2097152);if(!c.length)break;parts.push(c);off+=c.length;if(max&&off>max)throw Error('dosya çok büyük')}return new Blob(parts)}
+
+/* ---------- Klasör paketi (.conduit): paylaşma, yedek, içe alma ----------
+   Biçim: "CONDUIT1" + 4 bayt başlık uzunluğu (LE) + başlık JSON + ses dosyaları arka arkaya.
+   Başlıkta klasörler, butonlar (tüm ayarlarıyla) ve her sesin kendi ayarı (o) bulunur. */
+const MAGIC='CONDUIT1',PK=['name','color','mode','loop','vol','fin','fout','order','solo','endFade','bg','duck','bgNext'];
+async function packFolders(folders,sink,prog){const blobs=[],hf=[];let off=0;
+ for(const F of folders){const pads=[];for(const p of F.pads){const items=[];
+   for(const it of p.items){let x;
+    if(it.kind==='syn')x={kind:'syn',s:it.s,seed:it.seed};
+    else if(it.kind==='file'){const rec=await idbDo('readonly',st=>st.get(it.key));if(!rec||!rec.data)continue;const n=rec.data.byteLength;blobs.push(it.key);x={kind:'file',name:it.name||'',file:rec.name||'',off,size:n};off+=n}
+    else continue;
+    const o=sset[skey(p,it)];if(o&&Object.keys(o).length)x.o=o;items.push(x)}
+   const q={};for(const k of PK)q[k]=p[k];q.items=items;pads.push(q)}
+  hf.push({name:F.name,color:F.color,pads})}
+ const head=new TextEncoder().encode(JSON.stringify({v:1,app:VERSION,at:Date.now(),total:off,folders:hf})),pre=new Uint8Array(12);
+ pre.set(new TextEncoder().encode(MAGIC));new DataView(pre.buffer).setUint32(8,head.length,true);await sink.write(pre);await sink.write(head);let done=0;
+ for(const k of blobs){const rec=await idbDo('readonly',st=>st.get(k)),u=new Uint8Array(rec.data);
+  for(let i=0;i<u.length;i+=1048576){const c=u.subarray(i,i+1048576);await sink.write(c);done+=c.length;if(prog)prog(off?done/off:1)}}
+ return{bytes:12+head.length+off,files:blobs.length}}
+const safeName=s=>String(s||'').replace(/[\\/:*?"<>|\x00-\x1f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)||'Conduit';
+async function exportFolders(folders,base,how){
+ if(!folders.some(f=>f.pads.length)){toast('Paylaşılacak buton yok');return}
+ if(window.Android&&NAT<2){toast('Bunun için uygulamanın yeni sürümünü (APK 4.0) kurman gerekiyor');return}
+ const name=safeName(base)+'.conduit';busy('Paket hazırlanıyor…');
+ try{if(NAT>=2){const id=Android.outBegin(name);if(!id)throw Error('dosya açılamadı');
+   const r=await packFolders(folders,{write:async u=>{if(!Android.outWrite(id,u2b(u)))throw Error('yazılamadı (telefonda yer var mı?)');await yieldUI()}},p=>busy('Paket hazırlanıyor… %'+Math.round(p*100)));busy(null);
+   if(how==='save'){Android.outSaveAs(id,'application/octet-stream');const ev=await natOnce('saved',id);toast(ev.ok?'Kaydedildi ('+mb(r.bytes)+')':'Kaydedilmedi')}
+   else{Android.outShare(id,'application/octet-stream',safeName(base));toast(mb(r.bytes)+' · WhatsApp\'ta gruba gönderebilirsin')}}
+  else{const parts=[];const r=await packFolders(folders,{write:async u=>{parts.push(u.slice())}});busy(null);
+   const url=URL.createObjectURL(new Blob(parts,{type:'application/octet-stream'})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('İndirildi ('+mb(r.bytes)+')')}}
+ catch(e){busy(null);toast('Paket hazırlanamadı: '+(e.message||'hata'))}}
+// Paket mi? (ilk 12 bayta bakar). Paket değilse null, bozuk paketse hata.
+async function peekBundle(r){if(r.size>=0&&r.size<12)return null;let h;try{h=await readExact(r,0,12)}catch(e){return null}
+ if(new TextDecoder().decode(h.subarray(0,8))!==MAGIC)return null;const n=new DataView(h.buffer,h.byteOffset).getUint32(8,true);
+ if(n<2||n>8*1048576)throw Error('Paket bozuk');let head;try{head=JSON.parse(new TextDecoder().decode(await readExact(r,12,n)))}catch(e){throw Error('Paket bozuk')}
+ if(!head||!Array.isArray(head.folders)||!head.folders.length)throw Error('Pakette klasör yok');return{head,base:12+n}}
+const clampN=(x,a,b,d)=>{x=+x;return isFinite(x)?Math.min(b,Math.max(a,x)):d};
+function cleanPad(q){q=q&&typeof q==='object'?q:{};return{name:String(q.name||'Buton').slice(0,40),color:/^#[0-9a-f]{6}$/i.test(q.color)?q.color:COLORS[0],
+ mode:['restart','layer','toggle'].includes(q.mode)?q.mode:'restart',loop:!!q.loop,vol:clampN(q.vol,0,1,.9),fin:clampN(q.fin,0,10,0),fout:clampN(q.fout,0,10,.3),
+ order:q.order==='seq'?'seq':'random',solo:!!q.solo,endFade:!!q.endFade,bg:!!q.bg,duck:clampN(q.duck,0,.9,0),bgNext:!!q.bgNext}}
+function cleanOpt(o){if(!o||typeof o!=='object')return null;const r={};if(o.off)r.off=true;
+ for(const[k,a,b]of[['vol',0,1],['fin',0,10],['fout',0,10],['start',0,86400],['end',0,86400],['rate',.25,4]])if(o[k]!=null&&isFinite(+o[k]))r[k]=clampN(o[k],a,b,0);return Object.keys(r).length?r:null}
+let imp=null;
+function openImport(x){stopPv();cur=null;sheetMode='imp';const H=x.head.folders.slice(0,100);
+ imp=Object.assign(x,{folders:H,mode:'replace',running:false});drawImport();ov.classList.add('open');sheet.scrollTop=0}
+function impClash(){return imp.folders.filter(f=>lib.folders.some(L=>L.name===String(f.name||'')))}
+function drawImport(){const H=imp.folders,c=impClash(),nb=H.reduce((a,f)=>a+(Array.isArray(f.pads)?f.pads.length:0),0);
+ sheet.innerHTML=`<h2>${H.length>1?'Klasör paketi':'Paylaşılan klasör'}</h2><p class="sub">${esc(imp.name||'paket')}${imp.head.total?' · '+mb(imp.head.total):''}</p>
+ <ul class="pool">${H.map(f=>`<li><span>${esc(String(f.name||'Klasör'))}</span><em>${Array.isArray(f.pads)?f.pads.length:0} buton</em></li>`).join('')}</ul>
+ <p class="note">${nb} buton, sesleri ve tüm ayarlarıyla (ambiyans, ses düzeyi, kesilen kısımlar) bu telefona eklenecek.</p>
+ ${c.length?`<div class="f"><span>Bu adda klasör zaten var: ${c.map(f=>esc(String(f.name))).join(', ')}</span>${seg('data-impmode',imp.mode,[['replace','Yenisiyle değiştir'],['new','Ayrı klasör olarak ekle']])}</div>`:''}
+ <div class="foot"><button class="btn on" id="impGo">İçe al</button><button class="btn" id="impCancel">Vazgeç</button></div>`}
+function impEnd(){if(!imp)return;const x=imp;imp=null;try{if(x.http&&NAT>=2)Android.blobDrop(x.r.id);else if(x.shared&&NAT>=2)Android.clearShared()}catch(e){}}
+async function doImport(){if(!imp||imp.running)return;imp.running=true;const{r,base}=imp,H=imp.folders,keys=[],newF=[],nset={};const go2=$('#impGo');if(go2){go2.disabled=true;go2.textContent='İçe alınıyor…'}
+ try{let done=0;const total=+imp.head.total||1;
+  for(const f of H){const F={id:'f'+nid(),name:String(f.name||'Klasör').slice(0,40),color:/^#[0-9a-f]{6}$/i.test(f.color)?f.color:COLORS[lib.folders.length%COLORS.length],pads:[]};
+   for(const q of(Array.isArray(f.pads)?f.pads:[]).slice(0,300)){const p=norm(Object.assign(cleanPad(q),{id:'p'+nid(),items:[]}));
+    for(const x of(Array.isArray(q.items)?q.items:[]).slice(0,200)){let it=null;
+     if(x&&x.kind==='syn'&&S[x.s])it={kind:'syn',s:x.s,seed:Math.floor(clampN(x.seed,0,1e10,1))};
+     else if(x&&x.kind==='file'&&+x.size>0&&+x.off>=0){const u=await readExact(r,base+(+x.off),+x.size),key='f'+nid();
+      await idbDo('readwrite',st=>st.put({name:String(x.file||x.name||'ses').slice(0,120),data:u.buffer},key));keys.push(key);
+      it={kind:'file',key,name:String(x.name||'ses').slice(0,80)};done+=u.length;busy('İçe alınıyor… %'+Math.min(100,Math.round(done/total*100)))}
+     if(!it)continue;p.items.push(it);const o=cleanOpt(x.o);if(o)nset[skey(p,it)]=o}
+    F.pads.push(p)}
+   newF.push(F)}
+  // Klasörleri yerleştir
+  for(const F of newF){const old=imp.mode==='replace'?lib.folders.find(L=>L.name===F.name):null;
+   if(old){old.pads.forEach(p=>stopPad(p.id,.05));const i=lib.folders.indexOf(old);lib.folders.splice(i,1,F);old.pads.forEach(p=>{p.items.forEach(dropFile);for(const k of Object.keys(sset))if(k.startsWith(p.id+'|'))delete sset[k]})}
+   else{if(lib.folders.some(L=>L.name===F.name))F.name=(F.name+' (yeni)').slice(0,40);lib.folders.push(F)}}
+  Object.assign(sset,nset);LS.set('conduit-sset',sset);save();busy(null);const n=newF.length;impEnd();closeEd();
+  if(n===1)go('f:'+newF[0].id);else go('home');toast(n===1?newF[0].name+' klasörü eklendi':n+' klasör eklendi')}
+ catch(e){busy(null);for(const k of keys)idbDo('readwrite',st=>st.delete(k)).catch(()=>{});if(imp)imp.running=false;if(go2){go2.disabled=false;go2.textContent='İçe al'}toast('İçe alınamadı: '+(e.message||'hata'))}}
+async function importFile(f){try{const r=fileReader(f),pk=await peekBundle(r);if(!pk){toast('Bu bir Conduit paketi değil');return}openImport(Object.assign({r,name:f.name},pk))}catch(e){toast(e.message||'Paket açılamadı')}}
+// Bağlantıdan ses indir (doğrudan ses dosyası bağlantıları; YouTube/Spotify değil)
+async function fetchLink(url){if(NAT<2){toast('Bunun için uygulamanın yeni sürümü (APK 4.0) gerekiyor');return null}
+ url=String(url||'').trim();if(!/^https:\/\/\S+$/i.test(url)){toast('https:// ile başlayan bir bağlantı gir');return null}
+ if(/youtu\.?be|spotify\.com|music\.apple|soundcloud\.com|instagram\.com|tiktok\.com/i.test(url)){toast('Bu sitelerden ses indirilemez; doğrudan ses dosyası bağlantısı gerekir');return null}
+ busy('İndiriliyor…');const id=Android.httpStart(JSON.stringify({url,maxBytes:300*1048576}));
+ natOn('progress',id,ev=>busy('İndiriliyor… '+mb(ev.done)+(ev.total>0?' / '+mb(ev.total):'')));const ev=await natOnce('http',id);natWait.delete('progress:'+id);busy(null);
+ if(!ev.ok){toast('İndirilemedi: '+(ev.error||('HTTP '+ev.status)));try{Android.blobDrop(id)}catch(e){}return null}
+ const r=natReader(id);try{const pk=await peekBundle(r);if(pk){openImport(Object.assign({r,name:ev.name,http:true},pk));return null}}catch(e){}
+ if(!/^audio\/|application\/ogg/i.test(ev.mime||'')&&!AUD.test(ev.name||'')){Android.blobDrop(id);toast('Bu bağlantı bir ses dosyası değil');return null}
+ const blob=await readAllR(r);Android.blobDrop(id);let nm=String(ev.name||'ses');if(!/\.[a-z0-9]{2,5}$/i.test(nm))nm+='.mp3';return{name:nm,blob}}
+
 /* ---------- Telefondan paylaşılan sesler ve uzaktan güncelleme ---------- */
-window.__shared=()=>{const A=window.Android;if(!A||!A.sharedCount)return;let n=0;try{n=A.sharedCount()}catch(e){return}if(!n)return;const files=[];
+window.__shared=async()=>{const A=window.Android;if(!A)return;if(NAT>=2)return sharedNew();if(!A.sharedCount)return;let n=0;try{n=A.sharedCount()}catch(e){return}if(!n)return;const files=[];
  for(let i=0;i<n;i++){let d='';try{d=A.sharedData(i)}catch(e){}if(d==='TOO_BIG'){toast('Ses çok büyük (40 MB üstü)');continue}if(!d)continue;
   const bin=atob(d),u=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)u[j]=bin.charCodeAt(j);
   let nm='ses';try{nm=A.sharedName(i)||'ses'}catch(e){}if(!/\.[a-z0-9]{2,5}$/i.test(nm))nm+='.ogg';files.push({name:nm,blob:new Blob([u],{type:A.sharedMime(i)||'audio/*'})})}
  try{A.clearShared()}catch(e){}if(files.length){const lf=folderOf(view);openAdd(files,lf?lf.id:null)}};
+let shBusy=false;
+async function sharedNew(){if(shBusy||imp)return;let ids=[],txt='';try{ids=JSON.parse(Android.sharedIds()||'[]');txt=Android.sharedText()||''}catch(e){}if(!ids.length&&!txt)return;
+ shBusy=true;const files=[];let bundle=null;
+ try{for(const id of ids){const r=natReader(id);let pk=null;try{pk=await peekBundle(r)}catch(e){toast(e.message);continue}
+   if(pk){if(!bundle)bundle=Object.assign({r,name:r.name,shared:true},pk);continue}
+   if(!/^audio\/|^video\/|application\/ogg/i.test(r.mime)&&!AUD.test(r.name)){toast('Desteklenmeyen dosya: '+r.name);continue}
+   busy('Ses alınıyor…');let nm=r.name||'ses';if(!/\.[a-z0-9]{2,5}$/i.test(nm))nm+='.ogg';
+   try{const b=await readAllR(r,400*1048576);files.push({name:nm,blob:new Blob([b],{type:r.mime||'audio/*'})})}catch(e){toast(nm+': '+(e.message||'okunamadı'))}}
+  busy(null);
+  if(bundle){if(files.length)toast('Önce paket içe alınıyor; sesleri sonra ayrıca paylaş');openImport(bundle);return}
+  try{Android.clearShared()}catch(e){}
+  if(!files.length&&txt){const m=txt.match(/https:\/\/\S+/i);if(m){const f=await fetchLink(m[0]);if(f)files.push(f)}}
+  if(files.length){const lf=folderOf(view);openAdd(files,lf?lf.id:null)}}
+ finally{busy(null);shBusy=false}}
 window.__update=v=>{updSeen=true;const u=$('#upd');u.innerHTML=`<b>Yeni sürüm hazır (${esc(v)})</b><button class="btn" id="updNow">Şimdi güncelle</button><button class="btn" id="updLater">Sonra</button>`;u.hidden=false};
 $('#upd').addEventListener('click',e=>{if(e.target.id==='updLater'){$('#upd').hidden=true;toast('Uygulamayı bir sonraki açışında güncellenir')}if(e.target.id==='updNow'&&window.Android){stopAll(.05);Android.applyUpdate()}});
 
