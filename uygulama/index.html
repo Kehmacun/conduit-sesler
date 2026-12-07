@@ -29,6 +29,7 @@ button{touch-action:manipulation;cursor:pointer}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:1240px;margin:0 auto}
 h1{font:600 28px/1.05 var(--cond);margin:0;overflow-wrap:anywhere}
 @media(max-width:600px){h1{font-size:24px}}
+.top .row:first-child{flex-wrap:nowrap}.top .row:first-child h1{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .row:first-child .sp{display:none}.top .row:first-child .btn{flex:none}
 .sp{flex:1}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600}
 .btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -42,12 +43,12 @@ input[type=range]{flex:1;accent-color:var(--ink);height:40px;width:100%}
 </style>
 <header class="top">
   <div class="row">
-    <button class="btn" id="back" hidden aria-label="Oyunlara dön">← Oyunlar</button>
+    <button class="btn" id="back" hidden aria-label="Oyunlara dön" style="min-width:48px;padding:0 12px">←</button>
     <h1 id="title">YYUTT Conduit</h1>
     <div class="sp"></div>
     <button class="btn" id="setBtn">Ayarlar</button>
     <button class="btn" id="syncBtn">Güncelle</button>
-    <button class="btn" id="editBtn" hidden>Düzenle</button>
+    <button class="btn" id="mixBtn" hidden>Ses ayarı</button>
   </div>
   <div class="row" style="margin-top:8px">
     <button class="btn stopall" id="stopAll" style="flex:2 1 auto">Hepsini durdur</button>
@@ -84,9 +85,15 @@ main{max-width:1240px;margin:0 auto;padding:12px max(4vw,14px) 120px}
 .pad.play{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--c),0 0 26px var(--c)}
 .pad .stop{position:absolute;top:8px;right:8px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:16px;display:none}
 .pad.play .stop{display:block}
-.pad.amb .hit::after{content:'AMBİYANS';position:absolute;top:10px;right:12px;font:700 10px/1 Roboto,sans-serif;letter-spacing:.08em;padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.28)}
-.pad.amb.play .hit::after{display:none}
-.editing .pad .hit::after{content:"Ayarlar";position:absolute;top:10px;right:12px;font-size:12px;font-weight:600;background:rgba(0,0,0,.3);padding:2px 8px;border-radius:8px}
+.pad .hit b,.pad .hit small{padding-right:36px}
+.pad .gear{position:absolute;right:6px;bottom:6px;width:42px;height:42px;border-radius:12px;border:0;background:rgba(0,0,0,.3);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+.pad .gear svg{width:22px;height:22px}
+.pad .mix{display:none;position:absolute;left:6px;right:54px;bottom:6px;height:42px;border-radius:12px;background:rgba(0,0,0,.38);align-items:center;gap:6px;padding:0 10px}
+.pad .mix input{flex:1;min-width:0;accent-color:#fff}
+.pad .mix span{font:700 14px/1 Roboto,sans-serif;min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.mixing .pad .mix{display:flex}
+.mixing .pad .hit{padding-bottom:56px}
+.mixing .pad .hit small{display:none}
 .add{min-height:128px;border-radius:16px;border:2px dashed var(--line);background:none;color:var(--mute);font-weight:600;display:none}
 .add.ok{display:flex;align-items:center;justify-content:center;font-size:18px}
 
@@ -120,7 +127,7 @@ body[data-size=xl] .pad b{font-size:34px}
     <details class="set" id="setBox"><summary>Ayarlar</summary><div class="sets" id="gset"></div></details>
   </section>
   <section id="folder" hidden>
-    <p class="hint">Bas: çal · Tekrar bas: butonun ayarına göre · Uzun bas: o butonun ve seslerinin ayarları.</p>
+    <p class="hint">Bas: çal · Tekrar bas: butonun ayarına göre · Sağ alttaki düğme (ya da uzun bas): ayarlar · Üstteki "Ses ayarı": butonların ses çubukları.</p>
     <div class="grid" id="grid"></div>
   </section>
 </main>
@@ -133,9 +140,10 @@ body[data-size=xl] .pad b{font-size:34px}
 .vo:first-of-type{border-top:0}
 .vo .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
 .vo .nm{flex:1;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vo .t{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute);white-space:nowrap}
+.vo .t{display:block;font-style:normal;font-variant-numeric:tabular-nums;font-size:12px;color:var(--mute);white-space:nowrap}
+.vo .pc{font:600 14px/1 Roboto,sans-serif;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
 .vo button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);flex:none}
-.vo input[type=range]{flex:0 1 38%;min-width:90px}
+.vo input[type=range]{flex:0 1 42%;min-width:100px;height:32px}
 .vo.amb .nm::before{content:'∞ ';color:var(--c);font-weight:700}
 </style>
 <div class="now" id="now" hidden></div>
@@ -188,7 +196,7 @@ body[data-size=xl] .pad b{font-size:34px}
 /* === KURULUM: GitHub deposu "kullaniciadi/depoadi" === */
 const REPO_DEFAULT='Kehmacun/conduit-sesler';
 const BRANCH_DEFAULT='main';
-const VERSION='3.1.0';
+const VERSION='3.2.0';
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -407,38 +415,44 @@ async function fetchAll(){const all=new Map();for(const p of remote.plays)for(co
  for(const k of have)if(String(k).startsWith('r:')&&!all.has(k)){cache.delete(k);await idbDo('readwrite',s=>s.delete(k)).catch(()=>{})}}
 
 /* ---------- Görünümler ---------- */
-const grid=$('#grid');let editing=false;
+const grid=$('#grid');let mixing=false;
 function rpad(b,i){const o=rset[b.id]||{},lp=/döngü|dongu|loop/i.test(b.raw);return Object.assign({id:b.id,remote:true,name:b.name,items:b.items,color:COLORS[i%COLORS.length],mode:lp?'toggle':'restart',loop:lp,vol:.9,fin:lp?1:0,fout:lp?1:.3,order:'random',solo:false,endFade:false,bg:false,duck:0,bgNext:false},o,{id:b.id,remote:true,name:o.name||b.name,ghName:b.name,items:b.items})}
 const curPlay=()=>remote.plays.find(p=>p.key===view);
 function padsOf(v){const f=folderOf(v);if(f)return f.pads;if(!set.shared)return[];const pl=remote.plays.find(p=>p.key===v);return pl?pl.buttons.map(rpad):[]}
 const curPads=()=>padsOf(view);
-function go(v){view=v;LS.set('conduit-view',v);if(editing)toggleEdit();renderAll();window.scrollTo(0,0);if(ctx)setTimeout(prewarm,100);else evict()}
+function go(v){view=v;LS.set('conduit-view',v);renderAll();window.scrollTo(0,0);if(ctx)setTimeout(prewarm,100);else evict()}
 function renderAll(){const lf=folderOf(view);if(view!=='home'&&!lf&&!(set.shared&&curPlay()))view='home';const home=view==='home';
- $('#home').hidden=!home;$('#folder').hidden=home;$('#back').hidden=home;$('#editBtn').hidden=home;$('#syncBtn').hidden=!(home&&set.shared);$('#setBtn').hidden=!home;
+ $('#home').hidden=!home;$('#folder').hidden=home;$('#back').hidden=home;$('#mixBtn').hidden=home;$('#syncBtn').hidden=!(home&&set.shared);$('#setBtn').hidden=!home;
  $('#title').textContent=home?'YYUTT Conduit':lf?lf.name:curPlay().name;if(!set.shared)status('');home?renderHome():render()}
 function liveIn(key){return padsOf(key).some(p=>voices.has(p.id))}
 function renderHome(){const loc=lib.folders.map(f=>`<button class="fold" data-f="f:${esc(f.id)}" style="--c:${esc(f.color)}">${liveIn('f:'+f.id)?'<i class="live" title="Çalıyor"></i>':''}<b>${esc(f.name)}</b><small>${f.pads.length} buton</small></button>`).join('');
  const f=set.shared?remote.plays.map((p,i)=>`<button class="fold" data-f="${esc(p.key)}" style="--c:${COLORS[(i*3)%COLORS.length]}">${liveIn(p.key)?'<i class="live" title="Çalıyor"></i>':''}<b>${esc(p.name)}</b><small>ortak · ${p.buttons.length} buton</small></button>`).join(''):'';
  $('#folders').innerHTML=loc+f+'<button class="fold newf" id="newFolder"><b>+ Yeni klasör</b><small>oyun ya da sahne için</small></button>'}
 function meta(p){const n=p.items.filter(it=>!sopt(p,it).off).length;return n+' ses · '+pct(p.vol)+(p.bg?' · ambiyans':(p.loop?' · döngü':'')+(p.solo?' · solo':''))+(p.order==='seq'?' · sıralı':'')}
-function render(){const ps=curPads();grid.innerHTML=ps.map((p,i)=>`<div class="pad${p.bg?' amb':''}" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><button class="hit" data-act="play">${i<KEYS.length?`<span class="key">${KEYS[i].toUpperCase()}</span>`:''}<span class="tm"></span><i class="bar"></i><b>${esc(p.name)}</b><small>${esc(meta(p))}</small></button><button class="stop" data-act="stop" aria-label="${esc(p.name)} durdur">■</button></div>`).join('')+`${folderOf(view)?'<button class="add ok" id="addPad">+ Ses ekle</button>':''}`;mark()}
+const GEAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
+function render(){const ps=curPads();grid.innerHTML=ps.map((p,i)=>`<div class="pad${p.bg?' amb':''}" data-id="${esc(p.id)}" style="--c:${esc(p.color)}"><button class="hit" data-act="play">${i<KEYS.length?`<span class="key">${KEYS[i].toUpperCase()}</span>`:''}<span class="tm"></span><i class="bar"></i><b>${p.bg?'∞ ':''}${esc(p.name)}</b><small>${esc(meta(p))}</small></button><button class="stop" data-act="stop" aria-label="${esc(p.name)} durdur">■</button><button class="gear" data-act="set" aria-label="${esc(p.name)} ayarları">${GEAR}</button><div class="mix"><input type="range" min="0" max="1" step="0.01" value="${+p.vol}" data-pv="${esc(p.id)}" aria-label="${esc(p.name)} ses düzeyi"><span data-pvl="${esc(p.id)}">${pct(p.vol)}</span></div></div>`).join('')+`${folderOf(view)?'<button class="add ok" id="addPad">+ Ses ekle</button>':''}`;mark()}
 const nowEl=$('#now');
 let alive=false;function keepAlive(){const on=NAT>=2&&set.bgPlay!==false&&voices.size>0;if(on===alive)return;alive=on;try{Android.keepAlive(on,'Ses çalıyor')}catch(e){}}
 function mark(){for(const el of grid.querySelectorAll('.pad'))el.classList.toggle('play',voices.has(el.dataset.id));keepAlive();
  applyDuck();const all=[...voices.values()].flat(),fx=all.filter(v=>!v.bg),bgIds=[...voices.keys()].filter(isBg);nowEl.hidden=!all.length;
  if(nowEl.contains(document.activeElement)&&document.activeElement.type==='range'){tick();return}
- nowEl.innerHTML=(bgIds.length?`<h4>Ambiyans (${bgIds.length})</h4>`+bgIds.map(id=>{const v=voices.get(id)[0],p=v.p;return`<div class="vo amb" style="--c:${esc(v.color)}"><i class="dot"></i><span class="nm">${esc(p.name)}</span><input type="range" min="0" max="1" step="0.01" value="${+p.vol}" data-bgv="${esc(id)}" aria-label="${esc(p.name)} sesi"><span class="t" data-bgp="${esc(id)}">${pct(p.vol)}</span><button data-bgs="${esc(id)}" aria-label="Ambiyansı durdur">■</button></div>`}).join(''):'')
- +(fx.length?`<h4>Çalıyor (${fx.length})</h4>`+fx.map(v=>{const i=all.indexOf(v);return`<div class="vo" style="--c:${esc(v.color)}"><i class="dot"></i><span class="nm">${esc(v.label)}</span><span class="t" data-t="${i}"></span><button data-vs="${i}" aria-label="Durdur">■</button></div>`}).join(''):'');
+ const fxIds=[...voices.keys()].filter(id=>!isBg(id)),row=(id,bg)=>{const a=voices.get(id),v=a[a.length-1],p=v.p;
+  return`<div class="vo${bg?' amb':''}" style="--c:${esc(v.color)}"><i class="dot"></i><span class="nm">${esc(bg?p.name:v.label)}${a.length>1?' ×'+a.length:''}<em class="t" data-tp="${esc(id)}"></em></span><input type="range" min="0" max="1" step="0.01" value="${+p.vol}" data-bgv="${esc(id)}" aria-label="${esc(p.name)} ses düzeyi"><span class="pc" data-bgp="${esc(id)}">${pct(p.vol)}</span><button data-bgs="${esc(id)}" aria-label="${esc(p.name)} durdur">■</button></div>`};
+ nowEl.innerHTML=(bgIds.length?`<h4>Ambiyans (${bgIds.length})</h4>`+bgIds.map(id=>row(id,true)).join(''):'')+(fxIds.length?`<h4>Çalıyor (${fxIds.length})</h4>`+fxIds.map(id=>row(id,false)).join(''):'');
  if(view==='home'&&!$('#home').hidden)renderHome();tick()}
 function setPadVol(p,x){p.vol=x;if(p.remote){rset[p.id]=Object.assign(rset[p.id]||{},{vol:x});LS.set('conduit-rset',rset)}else save();
  (voices.get(p.id)||[]).forEach(v=>{try{v.g.gain.cancelScheduledValues(ctx.currentTime);v.g.gain.setTargetAtTime(x*(v.svol==null?1:v.svol),ctx.currentTime,.05)}catch(e){}})}
-nowEl.addEventListener('input',e=>{const t=e.target;if(!t.dataset.bgv)return;const a=voices.get(t.dataset.bgv);if(!a||!a.length)return;const x=+t.value;setPadVol(a[0].p,x);const L=nowEl.querySelector('[data-bgp="'+CSS.escape(t.dataset.bgv)+'"]');if(L)L.textContent=pct(x)});
+function showVol(id,x,from){for(const el of document.querySelectorAll('[data-bgv="'+CSS.escape(id)+'"],[data-pv="'+CSS.escape(id)+'"]'))if(el!==from)el.value=x;
+ for(const el of document.querySelectorAll('[data-bgp="'+CSS.escape(id)+'"],[data-pvl="'+CSS.escape(id)+'"]'))el.textContent=pct(x)}
+nowEl.addEventListener('input',e=>{const t=e.target;if(!t.dataset.bgv)return;const a=voices.get(t.dataset.bgv);if(!a||!a.length)return;const x=+t.value,p=curPads().find(q=>q.id===t.dataset.bgv)||a[0].p;setPadVol(p,x);a.forEach(v=>v.p.vol=x);showVol(t.dataset.bgv,x,t)});
+grid.addEventListener('input',e=>{const t=e.target;if(!t.dataset.pv)return;const p=curPads().find(q=>q.id===t.dataset.pv);if(!p)return;const x=+t.value;setPadVol(p,x);(voices.get(p.id)||[]).forEach(v=>v.p.vol=x);showVol(p.id,x,t)});
+grid.addEventListener('change',e=>{if(e.target.dataset.pv){const el=e.target.closest('.pad'),p=curPads().find(q=>q.id===e.target.dataset.pv);if(el&&p)el.querySelector('small').textContent=meta(p)}});
 nowEl.addEventListener('change',e=>{if(e.target.dataset.bgv){e.target.blur();mark()}});
-nowEl.addEventListener('click',e=>{const sb=e.target.closest('[data-bgs]');if(sb){stopPad(sb.dataset.bgs);return}const b=e.target.closest('[data-vs]');if(!b)return;const v=[...voices.values()].flat()[+b.dataset.vs];if(!v)return;fadeVoice(v,Math.max(.04,v.fout));const a=voices.get(v.pid);if(a){a.splice(a.indexOf(v),1);if(!a.length)voices.delete(v.pid)}mark()});
+nowEl.addEventListener('click',e=>{const sb=e.target.closest('[data-bgs]');if(sb)stopPad(sb.dataset.bgs)});
 let raf=0;function tick(){if(raf)return;const f=()=>{raf=0;if(!ctx)return;
  for(const el of grid.querySelectorAll('.pad')){const a=voices.get(el.dataset.id),bar=el.querySelector('.bar');if(!a||!a.length){bar.style.width='0';continue}const v=a[a.length-1];
   const ps=v.pos();bar.style.width=(ps/v.len*100).toFixed(1)+'%';el.querySelector('.tm').textContent=v.loop||v.bg?'∞':clock((v.len-ps)/v.rate)}
- const all=[...voices.values()].flat();nowEl.querySelectorAll('[data-t]').forEach(t=>{const v=all[+t.dataset.t];if(v)t.textContent=v.loop?'döngü':clock((v.len-v.pos())/v.rate)});
+ nowEl.querySelectorAll('[data-tp]').forEach(t=>{const a=voices.get(t.dataset.tp),v=a&&a[a.length-1];if(v)t.textContent=v.loop||v.bg?'∞':clock((v.len-v.pos())/v.rate)});
  an.getFloatTimeDomainData(anBuf);let m=0;for(const x of anBuf)m=Math.max(m,Math.abs(x));$('#meter').style.width=Math.min(100,m*100).toFixed(0)+'%';
  if(voices.size||m>.001)raf=requestAnimationFrame(f);else $('#meter').style.width='0'};raf=requestAnimationFrame(f)}
 let flT=0,flFired=false;const fl=$('#folders');
@@ -447,7 +461,7 @@ fl.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-f^="f:"]')
 fl.addEventListener('contextmenu',e=>e.preventDefault());
 fl.addEventListener('click',e=>{if(flFired){flFired=false;return}if(e.target.closest('#newFolder')){openFolder(null);return}const b=e.target.closest('[data-f]');if(b)go(b.dataset.f)});
 let lpT=0,lpFired=false;
-grid.addEventListener('pointerdown',e=>{const h=e.target.closest('.hit');lpFired=false;if(!h||!set.lp||editing)return;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;vib(30);openEd(h.closest('.pad').dataset.id)},600)});
+grid.addEventListener('pointerdown',e=>{const h=e.target.closest('.hit');lpFired=false;if(!h||!set.lp)return;clearTimeout(lpT);lpT=setTimeout(()=>{lpFired=true;vib(30);openEd(h.closest('.pad').dataset.id)},600)});
 ['pointerup','pointercancel','pointerleave'].forEach(n=>grid.addEventListener(n,()=>clearTimeout(lpT)));
 grid.addEventListener('contextmenu',e=>e.preventDefault());
 grid.addEventListener('click',e=>{if(lpFired){lpFired=false;return}
@@ -455,15 +469,17 @@ grid.addEventListener('click',e=>{if(lpFired){lpFired=false;return}
  if(e.target.closest('#folderSet')){openFolder(view.slice(2));return}
  const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.pad').dataset.id,p=curPads().find(x=>x.id===id);if(!p)return;
  if(b.dataset.act==='stop'){ensure();stopPad(id);return}
- if(editing)openEd(id);else play(p)});
+ if(b.dataset.act==='set'){openEd(id);return}
+ play(p)});
 $('#back').onclick=()=>go('home');
 $('#syncBtn').onclick=()=>sync(true);
 $('#setBtn').onclick=()=>{const d=$('#setBox');d.open=true;storInfo();window.scrollTo({top:d.getBoundingClientRect().top+window.scrollY-$('.top').offsetHeight-8,behavior:'smooth'})};
 $('#stopAll').onclick=()=>stopBtn(.05);
 $('#fadeAll').onclick=()=>stopBtn(+set.fade);
 $('#master').oninput=e=>{masterVol=+e.target.value;$('#masterPct').textContent=pct(masterVol);if(master)master.gain.setTargetAtTime(masterVol,ctx.currentTime,.03);LS.set('conduit-master',masterVol)};
-function toggleEdit(){editing=!editing;$('#editBtn').classList.toggle('on',editing);$('#editBtn').textContent=editing?'Bitti':'Düzenle';document.body.classList.toggle('editing',editing)}
-$('#editBtn').onclick=toggleEdit;
+// "Ses ayarı": her butonun üstünde ses çubuğu (çalmaya devam edilebilir). Açık/kapalı durumu hatırlanır.
+function setMix(on){mixing=on;$('#mixBtn').classList.toggle('on',on);$('#mixBtn').textContent=on?'Ses ayarı ✓':'Ses ayarı';document.body.classList.toggle('mixing',on);LS.set('conduit-mix',on)}
+$('#mixBtn').onclick=()=>setMix(!mixing);
 
 /* ---------- Genel ayarlar ---------- */
 let rs=0,ra=0;
@@ -812,12 +828,12 @@ document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textar
  if(e.key==='Escape'){if(ov.classList.contains('open'))closeEd();else stopBtn(.05);return}
  if(ov.classList.contains('open')||view==='home')return;const ps=curPads(),i=KEYS.indexOf(e.key.toLowerCase());
  if(i>=0&&ps[i]&&!e.repeat&&!e.metaKey&&!e.ctrlKey){e.preventDefault();play(ps[i])}});
-window.__back=()=>{if(ov.classList.contains('open')){if(si!=null){stopPv();si=null;drawEd()}else closeEd();return true}if(editing){toggleEdit();return true}if(view!=='home'){go('home');return true}return false};
+window.__back=()=>{if(ov.classList.contains('open')){if(si!=null){stopPv();si=null;drawEd()}else closeEd();return true}if(view!=='home'){go('home');return true}return false};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&set.auto&&Date.now()>pauseTill&&Date.now()-lastTry>10000)sync()});
 window.addEventListener('online',()=>sync(true));
 setInterval(()=>{if(set.auto&&document.visibilityState==='visible'&&Date.now()>pauseTill&&Date.now()-lastTry>set.auto*1000)sync()},5000);
 
-applySet();renderAll();if(set.shared){status(okText());sync(true)}
+applySet();setMix(!!LS.get('conduit-mix',false));renderAll();if(set.shared){status(okText());sync(true)}
 if(window.Android){try{Android.ready()}catch(e){}setTimeout(()=>window.__shared(),300)}
 // Güncellemeyi sayfa hazır olduktan sonra da sor (açılıştaki kontrolün cevabı sayfa yüklenmeden gelip kaybolabiliyor)
 // ve uygulama arka plandan her dönüşünde tekrar bak.

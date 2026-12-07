@@ -28,15 +28,14 @@ async def main():
         await pg.click('.pad .hit >> nth=1');await pg.wait_for_timeout(300);print('playing:',await pg.locator('.vo .nm').all_text_contents())
         await pg.screenshot(path='/tmp/fold.png')
         # move pad to other folder
-        await pg.click('#editBtn');await pg.click('.pad .hit >> nth=2');await pg.click('#edMove');await pg.wait_for_timeout(200)
+        await pg.click('.pad .gear >> nth=2');await pg.click('#edMove');await pg.wait_for_timeout(200)
         print('after move:',await pg.locator('.pad b').all_text_contents())
-        await pg.click('#editBtn')
         # tek ses silme (iki dokunuş) ve ses ayarından silme
-        await pg.click('#editBtn');await pg.click('.pad .hit >> nth=1')
+        await pg.click('.pad .gear >> nth=1')
         await pg.click('[data-rm="0"]');print('rm armed:',await pg.text_content('[data-rm="0"]'))
         await pg.click('[data-rm="0"]');await pg.wait_for_timeout(100);print('pool after rm:',await pg.locator('.pool li span').all_text_contents())
         await pg.click('[data-snd="0"]');await pg.wait_for_timeout(400);await pg.click('#sDel');await pg.click('#sDel');await pg.wait_for_timeout(100)
-        print('pool after sDel:',await pg.locator('.pool li').all_text_contents());await pg.click('#edDone');await pg.click('#editBtn')
+        print('pool after sDel:',await pg.locator('.pool li').all_text_contents());await pg.click('#edDone')
         print('folder tiles:',await pg.locator('.add').all_text_contents())
         # home
         await pg.click('#back');print('home folders:',await pg.locator('.fold b').all_text_contents())

@@ -13,7 +13,7 @@ Bu depo iki iş görür:
 ## Gav bir değişiklik istediğinde
 1. `uygulama/index.html` üzerinde değişikliği yap (tek dosya; CSS + JS içinde, dış kütüphane yok).
 2. `const VERSION` değerini artır (ör. 3.0.1 → 3.0.2). Artırmazsan telefonlar güncellemeyi görmez.
-3. Test: `python3 kaynak/test_uygulama.py`, `kaynak/test_ambiyans.py`, `kaynak/test_paylas.py` (Playwright; sahte Android köprüsüyle klasör, ses ekleme, paylaşım,
+3. Test: `python3 kaynak/test_uygulama.py`, `kaynak/test_ambiyans.py`, `kaynak/test_paylas.py`, `kaynak/test_ses.py` (Playwright; sahte Android köprüsüyle klasör, ses ekleme, paylaşım,
    güncelleme akışı). Script sözdizimini `node --check` ile de kontrol et. Hata sıfır olmalı.
 4. Aynı dosyayı `kaynak/ConduitSes/app/src/main/assets/index.html` olarak da kopyala.
 5. `main` dalına commit + push. Telefonlar 5 dk içinde (raw önbelleği) yeni sürümü görür.

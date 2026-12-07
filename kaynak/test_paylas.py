@@ -29,11 +29,11 @@ async def build(pg):
     await pg.click('#newFolder');await pg.fill('#fName','Periferi');await pg.click('#fSave');await pg.wait_for_timeout(200)
     await pg.click('#addPad');await pg.set_input_files('#adFile',['/tmp/uluma1.wav','/tmp/uluma2.wav']);await pg.click('[data-admode=one]');await pg.fill('#adBtn','Orman');await pg.click('#adGo');await pg.wait_for_timeout(400)
     await pg.click('#addPad');await pg.set_input_files('#adFile',['/tmp/kapi.wav']);await pg.click('#adGo');await pg.wait_for_timeout(400)
-    await pg.click('#editBtn');await pg.click('.pad .hit >> nth=0');await pg.click('[data-set=bg][data-v=true]')
+    await pg.click('.pad .gear >> nth=0');await pg.click('[data-set=bg][data-v=true]')
     await pg.eval_on_selector('#edVol',"e=>{e.value=0.55;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     await pg.click('[data-snd="0"]');await pg.wait_for_timeout(300)
     await pg.eval_on_selector('#sVol',"e=>{e.value=0.4;e.dispatchEvent(new Event('input',{bubbles:true}))}")
-    await pg.click('#sBack');await pg.click('#edDone');await pg.click('#editBtn');await pg.click('#back')
+    await pg.click('#sBack');await pg.click('#edDone');await pg.click('#back')
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])

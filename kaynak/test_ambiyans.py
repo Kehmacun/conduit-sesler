@@ -16,15 +16,15 @@ async def main():
         await pg.click('#addPad');await pg.set_input_files('#adFile',['/tmp/uluma1.wav','/tmp/uluma2.wav']);await pg.click('[data-admode=one]');await pg.fill('#adBtn','Orman');await pg.click('#adGo');await pg.wait_for_timeout(400)
         await pg.click('#addPad');await pg.set_input_files('#adFile',['/tmp/kapi.wav']);await pg.click('#adGo');await pg.wait_for_timeout(400)
         # Orman -> ambiyans
-        await pg.click('#editBtn');await pg.click('.pad .hit >> nth=0')
+        await pg.click('.pad .gear >> nth=0')
         await pg.click('[data-set=bg][data-v=true]');await pg.wait_for_timeout(100)
         await pg.eval_on_selector('#edDuck',"e=>{e.value=0.5;e.dispatchEvent(new Event('input',{bubbles:true}))}")
         await pg.click('[data-set=bgNext][data-v=true]')
         await pg.screenshot(path='/tmp/amb_ed.png',full_page=False)
-        await pg.click('#edDone');await pg.click('#editBtn')
+        await pg.click('#edDone')
         print('meta:',await pg.locator('.pad small').all_text_contents())
         # kapi solo yap
-        await pg.click('#editBtn');await pg.click('.pad .hit >> nth=1');await pg.click('[data-set=solo][data-v=true]');await pg.click('#edDone');await pg.click('#editBtn')
+        await pg.click('.pad .gear >> nth=1');await pg.click('[data-set=solo][data-v=true]');await pg.click('#edDone')
         await pg.click('.pad .hit >> nth=0');await pg.wait_for_timeout(500);print('amb only:',await pg.evaluate(J))
         await pg.click('.pad .hit >> nth=1');await pg.wait_for_timeout(700);print('with fx (solo):',await pg.evaluate(J))
         await pg.screenshot(path='/tmp/amb_play.png')
